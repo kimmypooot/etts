@@ -2,10 +2,11 @@
 import { reactive, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import DatePicker from '@cscro8/ui/Components/Forms/DatePicker.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import { formatDate } from '@/Utils/format.js';
@@ -30,8 +31,6 @@ const clear = () => {
     router.get('/admin/audit/duplicates');
 };
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 const anyFilter = () => Object.values(filters).some((value) => value !== '');
 </script>
 
@@ -46,13 +45,13 @@ const anyFilter = () => Object.values(filters).some((value) => value !== '');
         />
 
         <form class="surface-raised mb-6 flex flex-wrap items-end gap-4 p-4" @submit.prevent="apply">
-            <div>
+            <div class="w-44">
                 <label for="from" class="mb-1 block text-xs font-semibold text-text-muted uppercase">Decided from</label>
-                <input id="from" v-model="filters.from" type="date" :class="inputClass" />
+                <DatePicker id="from" v-model="filters.from" :max="filters.to || null" />
             </div>
-            <div>
+            <div class="w-44">
                 <label for="to" class="mb-1 block text-xs font-semibold text-text-muted uppercase">to</label>
-                <input id="to" v-model="filters.to" type="date" :class="inputClass" />
+                <DatePicker id="to" v-model="filters.to" :min="filters.from || null" />
             </div>
             <div class="w-48">
                 <label for="eligibility" class="mb-1 block text-xs font-semibold text-text-muted uppercase">Eligibility</label>
@@ -68,7 +67,7 @@ const anyFilter = () => Object.values(filters).some((value) => value !== '');
         </div>
 
         <div v-if="report.groupCount === 0" class="surface-raised flex flex-col items-center gap-2 p-10 text-center">
-            <span class="flex size-14 items-center justify-center rounded-full bg-success-bg text-success"><Icon name="checkCircle" /></span>
+            <span class="flex size-14 items-center justify-center rounded-full bg-success-bg text-success-fg"><Icon name="checkCircle" /></span>
             <h2 class="text-lg font-semibold text-text">No duplicate approvals</h2>
             <p class="max-w-md text-sm text-text-muted">Every applicant holds at most one approved record per eligibility{{ anyFilter() ? ' within this selection' : '' }}.</p>
         </div>
@@ -78,14 +77,14 @@ const anyFilter = () => Object.values(filters).some((value) => value !== '');
                 <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-danger-bg/50 px-5 py-3">
                     <h2 class="text-base font-semibold text-text">{{ group.lname }}, {{ group.fname }} {{ group.mname }}</h2>
                     <span class="flex items-center gap-2 text-sm">
-                        <span class="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-primary">{{ group.eligCode }}</span>
+                        <span class="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-link">{{ group.eligCode }}</span>
                         <span class="rounded-full bg-danger px-2.5 py-0.5 text-xs font-semibold text-white">{{ group.approvedCount }} approved</span>
                     </span>
                 </header>
                 <ul class="divide-y divide-border">
                     <li v-for="record in group.records" :key="record.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
                         <span>
-                            <Link :href="`/admin/transactions/${record.id}/edit`" class="font-semibold text-primary hover:underline">#{{ record.id }}</Link>
+                            <Link :href="`/admin/transactions/${record.id}/edit`" class="font-semibold text-link hover:underline">#{{ record.id }}</Link>
                             <span class="ml-2 text-text-muted">{{ record.officeCode }}</span>
                             <span v-if="record.officialReceipt" class="ml-2 text-text-muted">OR {{ record.officialReceipt }}</span>
                         </span>

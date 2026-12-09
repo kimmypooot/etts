@@ -1,6 +1,6 @@
 <script setup>
-import Button from '../UI/Button.vue';
-import Icon from '../UI/Icon.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 /**
  * The one filter card every list page uses: optional quick filters (status

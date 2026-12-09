@@ -3,20 +3,22 @@ import { personName } from '@/Utils/text.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Tabs from '@cscro8/ui/Components/UI/Tabs.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import FilterBar from '@/Components/Forms/FilterBar.vue';
 import FilterField from '@/Components/Forms/FilterField.vue';
 import SearchInput from '@/Components/Forms/SearchInput.vue';
 import DateRange from '@/Components/Forms/DateRange.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
+import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import TransactionTypeBadge from '@/Components/Transactions/TransactionTypeBadge.vue';
 import StatusChips from '@/Components/Transactions/StatusChips.vue';
@@ -74,6 +76,11 @@ const footerSummary = computed(() => {
         : `Showing ${page.from.toLocaleString('en-PH')}–${page.to.toLocaleString('en-PH')} of ${page.total.toLocaleString('en-PH')} transactions`;
 });
 
+const boards = computed(() => [
+    { key: 'active', label: `Active (${props.counts.active.toLocaleString('en-PH')})` },
+    { key: 'history', label: `History (${props.counts.history.toLocaleString('en-PH')})` },
+]);
+
 const typeOptions = [{ value: '', label: 'All types' }, ...props.options.types];
 
 const { flash, isFlashing } = useRowFlash();
@@ -104,8 +111,6 @@ const submitDelete = () =>
     deleteForm.transform((data) => ({ ...data, ids: [deleting.value.id] })).post(`${base}/delete`, { preserveScroll: true, onSuccess: () => (deleting.value = null) });
 
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 </script>
 
 <template>
@@ -129,21 +134,7 @@ const inputClass =
             </template>
         </PageHeader>
 
-        <div class="mb-4 flex gap-1 border-b border-border" role="tablist" aria-label="Boards">
-            <button
-                v-for="board in [{ key: 'active', label: 'Active' }, { key: 'history', label: 'History' }]"
-                :key="board.key"
-                type="button"
-                role="tab"
-                :aria-selected="props.filters.board === board.key"
-                class="-mb-px border-b-2 px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                :class="props.filters.board === board.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text'"
-                @click="switchBoard(board.key)"
-            >
-                {{ board.label }}
-                <span class="ml-1 rounded-full bg-surface-muted px-2 py-0.5 text-xs">{{ counts[board.key].toLocaleString('en-PH') }}</span>
-            </button>
-        </div>
+        <Tabs :model-value="props.filters.board" :tabs="boards" @update:model-value="switchBoard" />
 
         <FilterBar :active="anyFilter" @clear="clearFilters">
             <template #chips>
@@ -180,7 +171,7 @@ const inputClass =
                         <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-text-muted">
                             <span class="tabular-nums">#{{ row.id }}</span>
                             <span v-if="row.eligibility">· {{ row.eligibility }}</span>
-                            <span v-if="!row.official_receipt" class="rounded bg-danger-bg px-1.5 py-0.5 font-semibold text-danger">No OR</span>
+                            <span v-if="!row.official_receipt" class="rounded bg-danger-bg px-1.5 py-0.5 font-semibold text-danger-fg">No OR</span>
                         </div>
                     </td>
                     <td><TransactionTypeBadge :type="row.type" /></td>
@@ -193,13 +184,16 @@ const inputClass =
             </tbody>
         </Table>
 
-        <Pagination
-            :summary="footerSummary"
-            :prev-url="transactions.prev_page_url"
-            :next-url="transactions.next_page_url"
-            :current-page="transactions.current_page"
-            :last-page="transactions.last_page"
-        />
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p class="text-text-muted">{{ footerSummary }}</p>
+            <Pagination
+                class="mt-0!"
+                :prev-url="transactions.prev_page_url"
+                :next-url="transactions.next_page_url"
+                :current-page="transactions.current_page"
+                :last-page="transactions.last_page"
+            />
+        </div>
 
         <!-- Forward, cancel or return, from the row -->
         <ActionDialog :acting="acting" @close="acting = null" @done="actionDone" />
@@ -225,7 +219,7 @@ const inputClass =
                     <Select id="delete-reason" v-model="deleteForm.reason" :options="deleteReasons" required />
                 </FormGroup>
                 <FormGroup id="delete-note" :label="`Explain (${options.noteMin} to ${options.noteMax} characters)`" required :error="deleteForm.errors.note">
-                    <textarea id="delete-note" v-model="deleteForm.note" rows="3" :minlength="options.noteMin" :maxlength="options.noteMax" required :class="inputClass" />
+                    <Textarea id="delete-note" v-model="deleteForm.note" :rows="3" :minlength="options.noteMin" :maxlength="options.noteMax" required />
                 </FormGroup>
             </form>
             <template #footer>

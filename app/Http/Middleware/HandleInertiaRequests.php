@@ -11,6 +11,7 @@ use App\Models\Office;
 use App\Models\Transaction;
 use App\Models\Transmittal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -70,6 +71,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'error' => fn () => $request->session()->get('error'),
                 'status' => fn () => $request->session()->get('status'),
+                // Identifies this message: partial reloads keep the old flash in the props, so the kit's DialogHost toasts each id once.
+                'id' => fn () => $request->session()->has('status') || $request->session()->has('error') ? Str::uuid()->toString() : null,
             ],
         ];
     }

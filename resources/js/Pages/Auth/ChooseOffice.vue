@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import Icon from '@/Components/UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 // Shown after sign-in to someone who works as more than one office (a director
 // who is also officer-in-charge of another). The offices come from IMIS.
@@ -26,7 +26,7 @@ const choose = (office) => {
                 <div class="mb-6 flex items-center gap-4">
                     <img :src="logo" alt="" class="h-11 w-auto shrink-0 select-none" draggable="false" />
                     <div>
-                        <p class="text-base leading-snug font-semibold text-primary">ETTS</p>
+                        <p class="text-base leading-snug font-semibold text-link">ETTS</p>
                         <p class="text-xs text-text-muted">ESD Transactions Tracking System</p>
                     </div>
                 </div>
@@ -44,14 +44,14 @@ const choose = (office) => {
                             :disabled="busy !== null"
                             @click="choose(office)"
                         >
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-link">
                                 <Icon name="building" size="md" />
                             </span>
                             <span class="min-w-0 flex-1">
                                 <span class="block font-semibold text-text">{{ office.name }}</span>
                                 <span class="block text-xs text-text-muted">{{ office.code }}</span>
                             </span>
-                            <span class="text-sm text-primary">{{ busy === office.id ? 'Opening…' : 'Continue →' }}</span>
+                            <span class="text-sm text-link">{{ busy === office.id ? 'Opening…' : 'Continue →' }}</span>
                         </button>
                     </li>
                 </ul>

@@ -3,15 +3,17 @@ import { personName } from '@/Utils/text.js';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
-import Checkbox from '@/Components/Forms/Checkbox.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import ErrorSummary from '@cscro8/ui/Components/Feedback/ErrorSummary.vue';
+import SearchInput from '@/Components/Forms/SearchInput.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Checkbox from '@cscro8/ui/Components/Forms/Checkbox.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
+import { useUnsavedChanges } from '@cscro8/ui/Composables/useUnsavedChanges.js';
 import { formatDate } from '@/Utils/format.js';
 
 const props = defineProps({
@@ -31,6 +33,7 @@ watch(q, (value) => {
 });
 
 const form = useForm({ ids: [], remarks: '' });
+useUnsavedChanges(form);
 
 const rows = computed(() => props.records?.data ?? []);
 const allSelected = computed(() => rows.value.length > 0 && rows.value.every((row) => form.ids.includes(row.id)));
@@ -38,8 +41,6 @@ const toggleAll = (checked) => (form.ids = checked ? rows.value.map((row) => row
 
 const submit = () => form.post('/admin/transmittals');
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 </script>
 
 <template>
@@ -77,11 +78,11 @@ const inputClass =
                 <Button variant="ghost" size="sm" href="/admin/transmittals/create">Change office</Button>
             </div>
 
-            <Alert v-if="form.errors.ids" tone="danger" class="mb-4">{{ form.errors.ids }}</Alert>
+            <ErrorSummary :errors="form.errors" class="mb-4" />
 
             <div class="mb-3 max-w-md">
                 <label for="search" class="sr-only">Search</label>
-                <input id="search" v-model="q" type="search" placeholder="Name, ID or eligibility" :class="inputClass" />
+                <SearchInput id="search" v-model="q" placeholder="Name, ID or eligibility" />
             </div>
 
             <Table :empty="rows.length === 0">
@@ -119,9 +120,7 @@ const inputClass =
             </Table>
             <p v-if="records && records.total > rows.length" class="mt-2 text-sm text-text-muted">Showing the latest {{ rows.length }} of {{ records.total }}. Search to narrow the list.</p>
 
-            <FormGroup id="remarks" label="Remarks (optional)" class="mt-6" :error="form.errors.remarks">
-                <input id="remarks" v-model="form.remarks" type="text" maxlength="200" :class="inputClass" />
-            </FormGroup>
+            <TextInput id="remarks" v-model="form.remarks" label="Remarks (optional)" :maxlength="200" :error="form.errors.remarks" class="mt-6" />
 
             <div class="mt-6 flex items-center justify-end gap-3">
                 <span class="text-sm text-text-muted">{{ form.ids.length }} selected</span>

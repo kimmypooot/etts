@@ -1,5 +1,5 @@
 <script setup>
-import Icon from '@/Components/UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 import { formatDate } from '@/Utils/format.js';
 
 /**

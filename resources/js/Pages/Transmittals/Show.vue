@@ -2,18 +2,20 @@
 import { reactive, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Field from '@/Components/Forms/Field.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import LoadingState from '@cscro8/ui/Components/UI/LoadingState.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
 import TransmittalStatusBadge from '@/Components/Transmittals/TransmittalStatusBadge.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
-import { confirm } from '@/Composables/useDialog';
+import { confirm } from '@cscro8/ui/Composables/useDialog.js';
 
 const props = defineProps({
     transmittal: { type: Object, required: true },
@@ -133,7 +135,7 @@ const formatWhen = (iso) =>
     iso ? new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }) : '';
 
 const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
+    'block w-full form-control px-2 py-1.5';
 </script>
 
 <template>
@@ -158,7 +160,7 @@ const inputClass =
             </template>
         </PageHeader>
 
-        <div class="mb-6 grid gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Card class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
                 <p class="text-xs font-semibold tracking-wide text-text-muted uppercase">{{ isDown ? 'To' : 'From' }}</p>
                 <p class="font-medium">{{ transmittal.office?.name }}</p>
@@ -175,7 +177,7 @@ const inputClass =
                 <label for="remarks" class="text-xs font-semibold tracking-wide text-text-muted uppercase">Remarks</label>
                 <input id="remarks" v-model="remarks" type="text" maxlength="200" :readonly="!editable" :class="inputClass" @blur="saveRemarks" @keydown.enter.prevent="saveRemarks" />
             </div>
-        </div>
+        </Card>
 
         <Alert v-if="!transmittal.draft" tone="info" class="mb-6">
             This transmittal has been {{ transmittal.status.toLowerCase() }} and can no longer be edited. You can still print its routing slip.
@@ -242,7 +244,7 @@ const inputClass =
                 <label for="picker-search" class="sr-only">Search</label>
                 <input id="picker-search" v-model="picker.search" type="search" placeholder="Name, ID or eligibility" :class="inputClass" @input="onPickerSearch" />
             </div>
-            <p v-if="picker.state === 'loading'" class="py-6 text-center text-sm text-text-muted" role="status">Loading…</p>
+            <LoadingState v-if="picker.state === 'loading'" label="Loading…" />
             <Alert v-else-if="picker.state === 'error'" tone="danger">The list could not be loaded. Close this and try again.</Alert>
             <EmptyState v-else-if="picker.rows.length === 0" icon="envelope" title="Nothing to add" description="No other transaction of this office is free to add." />
             <ul v-else class="divide-y divide-border">
@@ -259,10 +261,10 @@ const inputClass =
 
         <Modal :open="manualFor !== null" :title="manualFor === 'new' ? 'Add another document' : 'Edit document'" tone="primary" icon="documentText" @close="manualFor = null">
             <form id="manual-form" class="space-y-4" @submit.prevent="saveManual">
-                <Field id="manual-name" v-model="manualForm.manual_name" label="Name" required :error="manualForm.errors.manual_name" />
-                <Field id="manual-description" v-model="manualForm.manual_description" label="Description" required :error="manualForm.errors.manual_description" />
-                <Field id="manual-type" v-model="manualForm.manual_doc_type" label="Document type" :error="manualForm.errors.manual_doc_type" />
-                <Field id="manual-remarks" v-model="manualForm.remarks" label="Remarks" :error="manualForm.errors.remarks" />
+                <TextInput id="manual-name" v-model="manualForm.manual_name" label="Name" required :error="manualForm.errors.manual_name" />
+                <TextInput id="manual-description" v-model="manualForm.manual_description" label="Description" required :error="manualForm.errors.manual_description" />
+                <TextInput id="manual-type" v-model="manualForm.manual_doc_type" label="Document type" :error="manualForm.errors.manual_doc_type" />
+                <TextInput id="manual-remarks" v-model="manualForm.remarks" label="Remarks" :error="manualForm.errors.remarks" />
             </form>
             <template #footer>
                 <Button variant="secondary" @click="manualFor = null">Cancel</Button>

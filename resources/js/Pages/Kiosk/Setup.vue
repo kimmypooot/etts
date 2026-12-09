@@ -31,7 +31,7 @@ const submit = () => form.post(`${base.value}/setup`, { preserveScroll: true, on
             <div class="chart-rise relative overflow-hidden rounded-[2rem] border border-white bg-white/90 p-8 shadow-[0_30px_60px_-30px_rgb(42_51_143/0.45)] backdrop-blur sm:p-12">
                 <div class="hero-solid absolute inset-x-0 top-0 h-2" aria-hidden="true" />
 
-                <span class="mb-6 flex size-16 items-center justify-center rounded-2xl bg-csc-blue text-white shadow-lg">
+                <span class="mb-6 flex size-16 items-center justify-center rounded-2xl bg-primary text-white shadow-lg">
                     <KioskIcon name="desktop" :size="32" />
                 </span>
 
@@ -50,13 +50,13 @@ const submit = () => form.post(`${base.value}/setup`, { preserveScroll: true, on
                         spellcheck="false"
                         placeholder="ABCD-2345"
                         maxlength="9"
-                        class="block h-20 w-full rounded-2xl border-2 bg-surface text-center font-mono text-4xl tracking-[0.35em] text-text shadow-inner transition placeholder:tracking-[0.2em] placeholder:text-text-muted/40 focus:outline-none focus:ring-4 focus:ring-csc-blue-light/25"
-                        :class="form.errors.code ? 'border-csc-red' : 'border-border-strong/40 focus:border-csc-blue'"
+                        class="block h-20 w-full rounded-2xl border-2 bg-surface text-center font-mono text-4xl tracking-[0.35em] text-text shadow-inner transition placeholder:tracking-[0.2em] placeholder:text-text-muted/40 focus:outline-none focus:ring-4 focus:ring-primary-light/25"
+                        :class="form.errors.code ? 'border-danger' : 'border-border-strong/40 focus:border-primary'"
                         :aria-invalid="!!form.errors.code"
                         aria-describedby="code-help"
                         @input="onInput"
                     />
-                    <p v-if="form.errors.code" class="mt-3 flex items-start gap-2 rounded-xl bg-danger-bg px-4 py-3 text-base font-medium text-danger" role="alert">
+                    <p v-if="form.errors.code" class="mt-3 flex items-start gap-2 rounded-xl bg-danger-bg px-4 py-3 text-base font-medium text-danger-fg" role="alert">
                         <KioskIcon name="alert" :size="22" class="mt-0.5 shrink-0" />
                         {{ form.errors.code }}
                     </p>
@@ -70,9 +70,9 @@ const submit = () => form.post(`${base.value}/setup`, { preserveScroll: true, on
             </div>
 
             <ol class="mt-8 grid gap-3 text-sm text-text-muted sm:grid-cols-3">
-                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-csc-blue text-xs font-semibold text-white">1</span>Staff sign in to ETTS and open <strong class="font-semibold text-text">Kiosks</strong>.</li>
-                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-csc-blue text-xs font-semibold text-white">2</span>They choose the office and create a code.</li>
-                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-csc-blue text-xs font-semibold text-white">3</span>You enter it here, once. The kiosk remembers itself.</li>
+                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">1</span>Staff sign in to ETTS and open <strong class="font-semibold text-text">Kiosks</strong>.</li>
+                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">2</span>They choose the office and create a code.</li>
+                <li class="flex items-start gap-3 rounded-2xl bg-white/70 p-4"><span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">3</span>You enter it here, once. The kiosk remembers itself.</li>
             </ol>
         </div>
     </KioskLayout>

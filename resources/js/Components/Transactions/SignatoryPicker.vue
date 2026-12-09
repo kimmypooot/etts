@@ -6,7 +6,7 @@ import PersonInput from '@/Components/Forms/PersonInput.vue';
 const signatory = defineModel({ type: Object, required: true });
 
 const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
+    'block w-full form-control px-3 py-2';
 
 const picked = (person) => {
     if (person.position) signatory.value.position = person.position;

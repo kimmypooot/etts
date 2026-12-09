@@ -2,16 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Select from '@/Components/Forms/Select.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
-import { confirm, toast } from '@/Composables/useDialog';
+import { confirm, toast } from '@cscro8/ui/Composables/useDialog.js';
 
 const props = defineProps({
     terminals: { type: Array, required: true },
@@ -81,55 +82,53 @@ const revoke = async (terminal) => {
 
         <div class="grid gap-6 xl:grid-cols-3">
             <div class="space-y-6 xl:col-span-1">
-                <ChartCard title="Set up a kiosk" :description="`Create a code, then enter it on the kiosk. A code works once and expires after ${pairingMinutes} minutes.`">
+                <Card class="h-full" title="Set up a kiosk" :description="`Create a code, then enter it on the kiosk. A code works once and expires after ${pairingMinutes} minutes.`">
                     <form class="space-y-4" @submit.prevent="submit">
                         <FormGroup id="office" label="Office" required :error="form.errors.office_id">
                             <Select id="office" v-model="form.office_id" :options="officeOptions" required />
                         </FormGroup>
-                        <FormGroup id="name" label="Name of this kiosk" required :error="form.errors.name" helper-text="For example “ESD counter 1”.">
-                            <input id="name" v-model="form.name" type="text" maxlength="80" required class="block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
-                        </FormGroup>
+                        <TextInput id="name" v-model="form.name" label="Name of this kiosk" required :maxlength="80" :error="form.errors.name" helper-text="For example “ESD counter 1”." />
                         <Button type="submit" block :loading="form.processing"><Icon name="key" size="sm" />Create a set-up code</Button>
                     </form>
 
                     <div v-if="issued" class="chart-rise mt-5 overflow-hidden rounded-xl border border-success-border bg-success-bg/60 p-5 text-center" role="status">
-                        <p class="text-xs font-semibold tracking-wide text-success uppercase">Code for {{ issued.name }}</p>
+                        <p class="text-xs font-semibold tracking-wide text-success-fg uppercase">Code for {{ issued.name }}</p>
                         <p class="my-2 font-mono text-4xl font-semibold tracking-[0.2em] text-text select-all">{{ issued.code }}</p>
                         <p class="text-xs text-text-muted">Expires in about {{ minutesLeft(issued.expires_at) }} minutes. It is shown only now.</p>
                         <Button class="mt-3" variant="outline" size="sm" @click="copy(issued.code)"><Icon name="copy" size="sm" />Copy</Button>
                     </div>
 
                     <template #footer>
-                        On the kiosk, open <a :href="`${kioskUrl}/setup`" target="_blank" rel="noopener" class="font-medium text-primary underline">{{ kioskUrl }}/setup</a> and enter the code.
+                        On the kiosk, open <a :href="`${kioskUrl}/setup`" target="_blank" rel="noopener" class="font-medium text-link underline">{{ kioskUrl }}/setup</a> and enter the code.
                     </template>
-                </ChartCard>
+                </Card>
 
-                <ChartCard v-if="pending.length" title="Waiting to be used" description="Codes that have not been entered yet.">
+                <Card class="h-full" v-if="pending.length" title="Waiting to be used" description="Codes that have not been entered yet.">
                     <ul class="divide-y divide-border text-sm">
                         <li v-for="code in pending" :key="code.id" class="flex items-center justify-between gap-3 py-2">
                             <span><span class="font-medium text-text">{{ code.name }}</span><span class="block text-xs text-text-muted">{{ code.office }}</span></span>
                             <Badge tone="warning">{{ minutesLeft(code.expires_at) }} min left</Badge>
                         </li>
                     </ul>
-                </ChartCard>
+                </Card>
             </div>
 
             <div class="xl:col-span-2">
-                <ChartCard title="Paired kiosks" description="Every device that has been set up. Revoking one stops it at once.">
+                <Card class="h-full" title="Paired kiosks" description="Every device that has been set up. Revoking one stops it at once.">
                     <EmptyState v-if="terminals.length === 0" icon="desktop" title="No kiosks yet" description="Create a set-up code, then enter it on the kiosk." />
                     <ul v-else class="grid gap-4 sm:grid-cols-2">
                         <li v-for="terminal in terminals" :key="terminal.id" class="rounded-xl border border-border bg-surface p-4" :class="terminal.active ? '' : 'opacity-60'">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-csc-blue text-white"><Icon name="desktop" size="sm" /></span>
+                                    <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-white"><Icon name="desktop" size="sm" /></span>
                                     <div class="min-w-0">
                                         <p class="truncate font-semibold text-text">{{ terminal.name }}</p>
                                         <p class="truncate text-xs text-text-muted">{{ terminal.office }}<template v-if="terminal.files_at_esd"> · files under ESD</template></p>
                                     </div>
                                 </div>
-                                <span v-if="!terminal.active" class="rounded-full bg-danger-bg px-2.5 py-0.5 text-xs font-semibold text-danger">Revoked</span>
-                                <span v-else-if="online(terminal)" class="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-semibold text-success"><span class="size-1.5 rounded-full bg-success" />Online</span>
-                                <span v-else class="rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-text-muted">Idle</span>
+                                <Badge v-if="!terminal.active" tone="danger" pill>Revoked</Badge>
+                                <Badge v-else-if="online(terminal)" tone="success" pill dot pulse>Online</Badge>
+                                <Badge v-else tone="neutral" pill>Idle</Badge>
                             </div>
                             <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
                                 <div><dt class="text-text-muted">Last used</dt><dd class="font-medium text-text">{{ ago(terminal.last_seen_at) }}</dd></div>
@@ -140,7 +139,7 @@ const revoke = async (terminal) => {
                             </div>
                         </li>
                     </ul>
-                </ChartCard>
+                </Card>
             </div>
         </div>
     </StaffLayout>

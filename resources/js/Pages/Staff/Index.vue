@@ -1,11 +1,11 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Table from '@/Components/UI/Table.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
 
 defineProps({
     staff: { type: Object, required: true },

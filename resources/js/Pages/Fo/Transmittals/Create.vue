@@ -3,16 +3,17 @@ import { personName } from '@/Utils/text.js';
 import { computed, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Field from '@/Components/Forms/Field.vue';
-import Checkbox from '@/Components/Forms/Checkbox.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import ErrorSummary from '@cscro8/ui/Components/Feedback/ErrorSummary.vue';
+import SearchInput from '@/Components/Forms/SearchInput.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Checkbox from '@cscro8/ui/Components/Forms/Checkbox.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
+import { useUnsavedChanges } from '@cscro8/ui/Composables/useUnsavedChanges.js';
 import { formatDate } from '@/Utils/format.js';
 
 const props = defineProps({
@@ -28,6 +29,7 @@ watch(q, (value) => {
 });
 
 const form = useForm({ ids: [], manual: [], remarks: '' });
+useUnsavedChanges(form);
 
 const rows = computed(() => props.records.data);
 const allSelected = computed(() => rows.value.length > 0 && rows.value.every((row) => form.ids.includes(row.id)));
@@ -41,8 +43,6 @@ const submit = () => form.post('/fo/transmittals');
 
 const errorFor = (index, field) => form.errors[`manual.${index}.${field}`];
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 </script>
 
 <template>
@@ -56,13 +56,13 @@ const inputClass =
         />
 
         <form class="max-w-5xl" @submit.prevent="submit">
-            <Alert v-if="form.errors.ids" tone="danger" class="mb-4">{{ form.errors.ids }}</Alert>
+            <ErrorSummary :errors="form.errors" class="mb-4" />
 
             <h2 class="mb-3 text-base font-semibold text-text">Applications to send</h2>
 
             <div class="mb-3 max-w-md">
                 <label for="search" class="sr-only">Search</label>
-                <input id="search" v-model="q" type="search" placeholder="Name, ID or eligibility" :class="inputClass" />
+                <SearchInput id="search" v-model="q" placeholder="Name, ID or eligibility" />
             </div>
 
             <Table :empty="rows.length === 0">
@@ -104,18 +104,16 @@ const inputClass =
             </div>
             <p v-if="form.manual.length === 0" class="text-sm text-text-muted">Letters, certificates or anything else that travels with the applications.</p>
             <div v-for="(doc, index) in form.manual" :key="index" class="mb-3 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2">
-                <Field :id="`m-name-${index}`" v-model="doc.manual_name" label="Name" required :error="errorFor(index, 'manual_name')" />
-                <Field :id="`m-type-${index}`" v-model="doc.manual_doc_type" label="Document type" :error="errorFor(index, 'manual_doc_type')" />
-                <Field :id="`m-desc-${index}`" v-model="doc.manual_description" label="Description" required :error="errorFor(index, 'manual_description')" class="sm:col-span-2" />
-                <Field :id="`m-rem-${index}`" v-model="doc.remarks" label="Remarks" :error="errorFor(index, 'remarks')" />
+                <TextInput :id="`m-name-${index}`" v-model="doc.manual_name" label="Name" required :error="errorFor(index, 'manual_name')" />
+                <TextInput :id="`m-type-${index}`" v-model="doc.manual_doc_type" label="Document type" :error="errorFor(index, 'manual_doc_type')" />
+                <TextInput :id="`m-desc-${index}`" v-model="doc.manual_description" label="Description" required :error="errorFor(index, 'manual_description')" class="sm:col-span-2" />
+                <TextInput :id="`m-rem-${index}`" v-model="doc.remarks" label="Remarks" :error="errorFor(index, 'remarks')" />
                 <div class="flex items-end justify-end">
                     <Button type="button" variant="ghost" size="sm" @click="removeDocument(index)"><Icon name="trash" size="sm" />Remove</Button>
                 </div>
             </div>
 
-            <FormGroup id="remarks" label="Remarks (optional)" class="mt-6" :error="form.errors.remarks">
-                <input id="remarks" v-model="form.remarks" type="text" maxlength="200" :class="inputClass" />
-            </FormGroup>
+            <TextInput id="remarks" v-model="form.remarks" label="Remarks (optional)" :maxlength="200" :error="form.errors.remarks" class="mt-6" />
 
             <div class="mt-6 flex items-center justify-end gap-3">
                 <span class="text-sm text-text-muted">{{ total }} item(s)</span>

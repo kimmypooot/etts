@@ -1,7 +1,7 @@
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import TransitionSplash from './Components/Feedback/TransitionSplash.vue';
-import DialogHost from './Components/Feedback/DialogHost.vue';
+import DialogHost from '@cscro8/ui/Components/Feedback/DialogHost.vue';
 
 const appName = 'ETTS — CSC Regional Office VIII';
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import Icon from '@/Components/UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 // The applicant's files, beside the steps. Every view goes through the
 // audited attachment route.
@@ -29,7 +29,7 @@ const isPdf = computed(() => current.value?.type?.toLowerCase() === 'pdf');
                 role="tab"
                 :aria-selected="active === slot"
                 class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                :class="active === slot ? 'bg-primary/10 text-primary' : 'text-text-muted hover:bg-surface-muted'"
+                :class="active === slot ? 'bg-primary/10 text-link' : 'text-text-muted hover:bg-surface-muted'"
                 @click="active = slot"
             >
                 {{ labels[slot] }}
@@ -41,7 +41,7 @@ const isPdf = computed(() => current.value?.type?.toLowerCase() === 'pdf');
             <a v-else :href="current.url" target="_blank" rel="noopener">
                 <img :src="current.url" :alt="labels[active]" class="max-h-96 w-full rounded-md border border-border object-contain" />
             </a>
-            <a :href="current.url" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+            <a :href="current.url" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline">
                 <Icon name="externalLink" size="sm" />
                 Open in a new tab
             </a>

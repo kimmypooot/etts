@@ -2,14 +2,15 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Tabs from '@cscro8/ui/Components/UI/Tabs.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import FilterBar from '@/Components/Forms/FilterBar.vue';
 import FilterField from '@/Components/Forms/FilterField.vue';
 import SearchInput from '@/Components/Forms/SearchInput.vue';
@@ -60,6 +61,11 @@ const switchSource = (source) => {
     router.get('/admin/activity', { source });
 };
 
+const sources = [
+    { key: 'current', label: 'Current' },
+    { key: 'legacy', label: 'Legacy history' },
+];
+
 const viewing = ref(null);
 
 const formatWhen = (iso) =>
@@ -84,20 +90,7 @@ const formatWhen = (iso) =>
             </template>
         </PageHeader>
 
-        <div class="mb-4 flex gap-1 border-b border-border" role="tablist" aria-label="Sources">
-            <button
-                v-for="source in [{ key: 'current', label: 'Current' }, { key: 'legacy', label: 'Legacy history' }]"
-                :key="source.key"
-                type="button"
-                role="tab"
-                :aria-selected="props.filters.source === source.key"
-                class="-mb-px border-b-2 px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                :class="props.filters.source === source.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text'"
-                @click="switchSource(source.key)"
-            >
-                {{ source.label }}
-            </button>
-        </div>
+        <Tabs :model-value="props.filters.source" :tabs="sources" @update:model-value="switchSource" />
 
         <FilterBar :active="anyFilter" @clear="clearFilters">
             <FilterField label="Search" for-id="search" grow>

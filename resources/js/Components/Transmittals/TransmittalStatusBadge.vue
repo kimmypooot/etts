@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { toneClasses } from '../UI/tones';
+import { toneClasses } from '@cscro8/ui/Components/UI/tones.js';
 
 /** A transmittal batch status as a pill: Draft is open, Released and Transmitted are done. */
 const props = defineProps({

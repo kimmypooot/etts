@@ -2,15 +2,20 @@
 import { computed, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Select from '@/Components/Forms/Select.vue';
-import Field from '@/Components/Forms/Field.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
+import ErrorSummary from '@cscro8/ui/Components/Feedback/ErrorSummary.vue';
+import { useUnsavedChanges } from '@cscro8/ui/Composables/useUnsavedChanges.js';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
 import SignatoryPicker from '@/Components/Transactions/SignatoryPicker.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
-import FileInput from '@/Components/Forms/FileInput.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
+import FileInput from '@cscro8/ui/Components/Forms/FileInput.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import DocumentLogistics from '@/Components/Transactions/DocumentLogistics.vue';
 import { formatNumber } from '@/Utils/format.js';
@@ -103,6 +108,7 @@ const blank = {
 // null from the server becomes '' so every input stays controlled.
 const initial = Object.fromEntries(Object.entries({ ...blank, ...props.record }).map(([key, value]) => [key, value ?? (blank[key] ?? '')]));
 const form = useForm({ ...initial, version: props.version });
+useUnsavedChanges(form);
 
 const isSpels = computed(() => form.transaction_type === 'Special Eligibility Application');
 const isIssuance = computed(() => !isSpels.value);
@@ -141,10 +147,6 @@ const submit = (receive = false) => {
 
 const walkIn = computed(() => editing && !props.readOnly && isSpels.value && props.status === 'submitted');
 
-const textareaClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
-const sectionClass = 'mb-6 rounded-lg border border-border bg-surface p-5';
-const headingClass = 'mb-4 text-base font-semibold text-text';
 </script>
 
 <template>
@@ -160,9 +162,7 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
             </template>
         </PageHeader>
 
-        <Alert v-if="Object.keys(form.errors).length" tone="danger" class="mb-6">
-            Please correct the highlighted fields.
-        </Alert>
+        <ErrorSummary :errors="form.errors" class="mb-6" />
         <Alert v-if="readOnly" tone="info" class="mb-6">
             <template v-if="viewOnly">This record is {{ status.toLowerCase() }}. You can view it but not change it.</template>
             <template v-else>This record is {{ status.toLowerCase() }}, so its details are locked. To correct them, revert it on the transactions board first.</template>
@@ -175,23 +175,21 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
         <form class="max-w-5xl min-w-0" @submit.prevent="submit()">
             <!-- Read-only: the browser disables every control inside; links to files still open. -->
             <fieldset :disabled="readOnly" class="flex min-w-0 flex-col">
-            <section :class="sectionClass" aria-labelledby="sec-applicant">
-                <h2 id="sec-applicant" :class="headingClass">Applicant</h2>
+            <Card title="Applicant" class="mb-6">
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field id="lname" v-model="form.lname" label="Last name" required :error="form.errors.lname" />
-                    <Field id="fname" v-model="form.fname" label="First name" required :error="form.errors.fname" />
-                    <Field id="mname" v-model="form.mname" label="Middle name" :error="form.errors.mname" />
-                    <Field id="extn" v-model="form.extn" label="Extension (Jr., III)" :error="form.errors.extn" />
+                    <TextInput id="lname" v-model="form.lname" label="Last name" required :error="form.errors.lname" />
+                    <TextInput id="fname" v-model="form.fname" label="First name" required :error="form.errors.fname" />
+                    <TextInput id="mname" v-model="form.mname" label="Middle name" :error="form.errors.mname" />
+                    <TextInput id="extn" v-model="form.extn" label="Extension (Jr., III)" :error="form.errors.extn" />
                     <FormGroup id="sex" label="Sex" :error="form.errors.sex">
                         <Select id="sex" v-model="form.sex" :options="sexOptions" />
                     </FormGroup>
-                    <Field id="mobile" v-model="form.mobile" label="Mobile number" :error="form.errors.mobile" />
-                    <Field id="email" v-model="form.email" type="email" label="Email" :error="form.errors.email" class="sm:col-span-2" />
+                    <TextInput id="mobile" v-model="form.mobile" label="Mobile number" :error="form.errors.mobile" />
+                    <TextInput id="email" v-model="form.email" type="email" label="Email" :error="form.errors.email" class="sm:col-span-2" />
                 </div>
-            </section>
+            </Card>
 
-            <section :class="sectionClass" aria-labelledby="sec-transaction">
-                <h2 id="sec-transaction" :class="headingClass">Transaction</h2>
+            <Card title="Transaction" class="mb-6">
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <FormGroup id="transaction_type" label="Type" required :error="form.errors.transaction_type">
                         <Select id="transaction_type" v-model="form.transaction_type" :options="typeChoices" />
@@ -199,7 +197,7 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                     <FormGroup id="office_id" label="Office" required :error="form.errors.office_id">
                         <Select id="office_id" v-model="form.office_id" :options="options.offices" :disabled="officeLocked" />
                     </FormGroup>
-                    <Field id="transaction_date" v-model="form.transaction_date" type="date" label="Date filed" required :error="form.errors.transaction_date" />
+                    <TextInput id="transaction_date" v-model="form.transaction_date" type="date" label="Date filed" required :error="form.errors.transaction_date" />
                     <FormGroup v-if="isSpels" id="elig_code" label="Eligibility" required :error="form.errors.elig_code" class="sm:col-span-2">
                         <Select id="elig_code" v-model="form.elig_code" :options="eligibilityOptions" />
                     </FormGroup>
@@ -207,24 +205,21 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                 <Alert v-if="isSpels && !readOnly" tone="info" class="mt-4">
                     An applicant may hold only one approved application per eligibility. If one is already on file, saving is refused.
                 </Alert>
-            </section>
+            </Card>
 
             <!-- Receiving: the client pays before the application can proceed, so Payment moves to the top. -->
-            <section :class="[sectionClass, paymentFirst ? 'order-first border-2 border-primary bg-primary/5' : '']" aria-labelledby="sec-payment">
-                <h2 id="sec-payment" :class="headingClass">
-                    Payment
-                    <span v-if="paymentFirst" class="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-white">Required first</span>
-                </h2>
+            <Card title="Payment" class="mb-6" :class="paymentFirst ? 'order-first border-2 border-primary bg-primary/5' : ''">
+                <template v-if="paymentFirst" #actions><Badge tone="info" pill>Required first</Badge></template>
                 <p v-if="paymentFirst" class="-mt-2 mb-4 text-sm text-text">
                     The client pays before this application can proceed. Enter the OR number from the official receipt.
                 </p>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field id="official_receipt" v-model="form.official_receipt" label="OR number" :error="form.errors.official_receipt" />
-                    <Field id="or_date" v-model="form.or_date" type="date" label="OR date" :error="form.errors.or_date" />
-                    <Field v-if="isSpels" id="amount" v-model="form.amount" type="number" label="Amount (₱)" :error="form.errors.amount" />
+                    <TextInput id="official_receipt" v-model="form.official_receipt" label="OR number" :error="form.errors.official_receipt" />
+                    <TextInput id="or_date" v-model="form.or_date" type="date" label="OR date" :error="form.errors.or_date" />
+                    <TextInput v-if="isSpels" id="amount" v-model="form.amount" type="number" step="0.01" label="Amount (₱)" :error="form.errors.amount" />
                     <template v-else>
-                        <Field id="coe_copies" v-model="form.coe_copies" type="number" label="Certificate copies" :error="form.errors.coe_copies" />
-                        <Field id="auth_copies" v-model="form.auth_copies" type="number" label="Authentication copies" :error="form.errors.auth_copies" />
+                        <TextInput id="coe_copies" v-model="form.coe_copies" type="number" label="Certificate copies" :error="form.errors.coe_copies" />
+                        <TextInput id="auth_copies" v-model="form.auth_copies" type="number" label="Authentication copies" :error="form.errors.auth_copies" />
                     </template>
                 </div>
                 <p v-if="isIssuance" class="mt-3 text-sm text-text-muted">
@@ -232,36 +227,35 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                     <template v-if="price > 0"><strong class="text-text">Total ₱{{ formatNumber(price) }}</strong>.</template>
                     <template v-else-if="editing">Leave both at 0 to keep the amount already on file.</template>
                 </p>
-            </section>
+            </Card>
 
-            <section v-if="isIssuance" :class="sectionClass" aria-labelledby="sec-issuance">
-                <h2 id="sec-issuance" :class="headingClass">Request form</h2>
+            <Card v-if="isIssuance" title="Request form" class="mb-6">
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <FormGroup id="current_address" label="Current address" :error="form.errors.current_address" class="sm:col-span-2 lg:col-span-3">
-                        <textarea id="current_address" v-model="form.current_address" rows="2" maxlength="500" :class="textareaClass" />
+                        <Textarea id="current_address" v-model="form.current_address" :rows="2" :maxlength="500" />
                     </FormGroup>
                     <FormGroup id="civil_status" label="Civil status" :error="form.errors.civil_status">
                         <Select id="civil_status" v-model="form.civil_status" :options="civilOptions" />
                     </FormGroup>
-                    <Field id="date_of_birth" v-model="form.date_of_birth" type="date" label="Date of birth" :error="form.errors.date_of_birth" />
-                    <Field id="place_of_birth" v-model="form.place_of_birth" label="Place of birth" :error="form.errors.place_of_birth" />
+                    <TextInput id="date_of_birth" v-model="form.date_of_birth" type="date" label="Date of birth" :error="form.errors.date_of_birth" />
+                    <TextInput id="place_of_birth" v-model="form.place_of_birth" label="Place of birth" :error="form.errors.place_of_birth" />
                     <FormGroup id="employment_status" label="Employment status" :error="form.errors.employment_status">
                         <Select id="employment_status" v-model="form.employment_status" :options="employmentOptions" />
                     </FormGroup>
-                    <Field id="company_name" v-model="form.company_name" label="Company / agency" :error="form.errors.company_name" />
-                    <Field id="company_address" v-model="form.company_address" label="Company address" :error="form.errors.company_address" />
+                    <TextInput id="company_name" v-model="form.company_name" label="Company / agency" :error="form.errors.company_name" />
+                    <TextInput id="company_address" v-model="form.company_address" label="Company address" :error="form.errors.company_address" />
                     <FormGroup id="purpose_of_request" label="Purpose of request" :error="form.errors.purpose_of_request">
                         <Select id="purpose_of_request" v-model="form.purpose_of_request" :options="purposeOptions" />
                     </FormGroup>
-                    <Field v-if="form.purpose_of_request === 'Others'" id="purpose_others" v-model="form.purpose_others" label="Please specify" :error="form.errors.purpose_others" class="lg:col-span-2" />
+                    <TextInput v-if="form.purpose_of_request === 'Others'" id="purpose_others" v-model="form.purpose_others" label="Please specify" :error="form.errors.purpose_others" class="lg:col-span-2" />
                 </div>
 
                 <h3 class="mt-6 mb-3 text-sm font-semibold text-text">Name used when the eligibility was granted (if different)</h3>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field id="used_lastname" v-model="form.used_lastname" label="Last name" :error="form.errors.used_lastname" />
-                    <Field id="used_firstname" v-model="form.used_firstname" label="First name" :error="form.errors.used_firstname" />
-                    <Field id="used_middlename" v-model="form.used_middlename" label="Middle name" :error="form.errors.used_middlename" />
-                    <Field id="used_extn" v-model="form.used_extn" label="Extension" :error="form.errors.used_extn" />
+                    <TextInput id="used_lastname" v-model="form.used_lastname" label="Last name" :error="form.errors.used_lastname" />
+                    <TextInput id="used_firstname" v-model="form.used_firstname" label="First name" :error="form.errors.used_firstname" />
+                    <TextInput id="used_middlename" v-model="form.used_middlename" label="Middle name" :error="form.errors.used_middlename" />
+                    <TextInput id="used_extn" v-model="form.used_extn" label="Extension" :error="form.errors.used_extn" />
                 </div>
 
                 <h3 class="mt-6 mb-3 text-sm font-semibold text-text">Eligibility record</h3>
@@ -269,23 +263,22 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                     <FormGroup id="eligibility" label="Eligibility" :error="form.errors.eligibility" class="lg:col-span-2">
                         <Select id="eligibility" v-model="form.eligibility" :options="issuanceEligibilityOptions" :invalid="!!form.errors.eligibility" />
                     </FormGroup>
-                    <Field id="date_of_exam_issuance" v-model="form.date_of_exam_issuance" type="date" label="Date of exam / issuance" :error="form.errors.date_of_exam_issuance" />
+                    <TextInput id="date_of_exam_issuance" v-model="form.date_of_exam_issuance" type="date" label="Date of exam / issuance" :error="form.errors.date_of_exam_issuance" />
                     <FormGroup id="place_of_exam_issuance" label="Place of exam / issuance" :error="form.errors.place_of_exam_issuance">
                         <Select id="place_of_exam_issuance" v-model="form.place_of_exam_issuance" :options="examCenterOptions" :invalid="!!form.errors.place_of_exam_issuance" />
                     </FormGroup>
-                    <Field id="book" v-model="form.book" label="Book" :error="form.errors.book" />
-                    <Field id="page" v-model="form.page" label="Page" :error="form.errors.page" />
-                    <Field id="sequence" v-model="form.sequence" label="Sequence" :error="form.errors.sequence" />
-                    <Field id="examinee_no" v-model="form.examinee_no" label="Examinee number" :error="form.errors.examinee_no" />
-                    <Field id="cert_no" v-model="form.cert_no" label="Certificate number" :error="form.errors.cert_no" />
-                    <Field id="rating" v-model="form.rating" label="Rating" :error="form.errors.rating" />
-                    <Field id="effectivity_date" v-model="form.effectivity_date" type="date" label="Effectivity date" :error="form.errors.effectivity_date" />
-                    <Field id="release_date" v-model="form.release_date" type="date" label="Release date" :error="form.errors.release_date" />
+                    <TextInput id="book" v-model="form.book" label="Book" :error="form.errors.book" />
+                    <TextInput id="page" v-model="form.page" label="Page" :error="form.errors.page" />
+                    <TextInput id="sequence" v-model="form.sequence" label="Sequence" :error="form.errors.sequence" />
+                    <TextInput id="examinee_no" v-model="form.examinee_no" label="Examinee number" :error="form.errors.examinee_no" />
+                    <TextInput id="cert_no" v-model="form.cert_no" label="Certificate number" :error="form.errors.cert_no" />
+                    <TextInput id="rating" v-model="form.rating" label="Rating" :error="form.errors.rating" />
+                    <TextInput id="effectivity_date" v-model="form.effectivity_date" type="date" label="Effectivity date" :error="form.errors.effectivity_date" />
+                    <TextInput id="release_date" v-model="form.release_date" type="date" label="Release date" :error="form.errors.release_date" />
                 </div>
-            </section>
+            </Card>
 
-            <section v-if="isIssuance" :class="sectionClass" aria-labelledby="sec-attachments">
-                <h2 id="sec-attachments" :class="headingClass">Attachments</h2>
+            <Card v-if="isIssuance" title="Attachments" class="mb-6">
                 <p class="mb-4 text-sm text-text-muted">PDF, JPG or PNG, up to {{ Math.round(options.maxKb / 1024) }} MB each. Uploading a file replaces the one on record. Files are private and every view is logged.</p>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <FormGroup v-for="slot in [1, 2]" :id="`attachment_${slot}`" :key="slot" :label="`Attachment ${slot}`" :error="form.errors[`attachment_${slot}`]">
@@ -296,7 +289,7 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                             :href="existing.url"
                             target="_blank"
                             rel="noopener"
-                            class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                            class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline"
                         >
                             <Icon name="externalLink" size="sm" />
                             View current file ({{ existing.type.toUpperCase() }})
@@ -304,24 +297,22 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                         <p v-if="readOnly && !attachments.some((a) => a.slot === slot)" class="text-sm text-text-muted">No file</p>
                     </FormGroup>
                 </div>
-            </section>
+            </Card>
 
-            <section :class="sectionClass" aria-labelledby="sec-notes">
-                <h2 id="sec-notes" :class="headingClass">Notes</h2>
+            <Card title="Notes" class="mb-6">
                 <div class="grid gap-4">
                     <FormGroup id="transaction_details" label="Details" :error="form.errors.transaction_details">
-                        <textarea id="transaction_details" v-model="form.transaction_details" rows="2" maxlength="500" :class="textareaClass" />
+                        <Textarea id="transaction_details" v-model="form.transaction_details" :rows="2" :maxlength="500" />
                     </FormGroup>
                     <FormGroup id="remarks" label="Remarks" :error="form.errors.remarks">
-                        <textarea id="remarks" v-model="form.remarks" rows="3" maxlength="1000" :class="textareaClass" />
+                        <Textarea id="remarks" v-model="form.remarks" :rows="3" :maxlength="1000" />
                     </FormGroup>
                 </div>
-            </section>
+            </Card>
 
             </fieldset>
 
-            <section v-if="editing && isIssuance && canPrint" :class="sectionClass" aria-labelledby="sec-print">
-                <h2 id="sec-print" :class="headingClass">Printing</h2>
+            <Card v-if="editing && isIssuance && canPrint" title="Printing" class="mb-6">
                 <p class="mb-4 text-sm text-text-muted">Print from the saved record.<template v-if="!readOnly"> Save your changes first.</template></p>
                 <div class="grid gap-6 lg:grid-cols-2">
                     <div>
@@ -339,7 +330,7 @@ const headingClass = 'mb-4 text-base font-semibold text-text';
                         </template>
                     </div>
                 </div>
-            </section>
+            </Card>
 
             <div class="flex items-center justify-end gap-2">
                 <Button v-if="readOnly" variant="secondary" :href="props.base">Back to transactions</Button>

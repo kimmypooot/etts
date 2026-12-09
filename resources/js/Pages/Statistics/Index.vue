@@ -3,15 +3,18 @@ import { personName } from '@/Utils/text.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import LoadingState from '@cscro8/ui/Components/UI/LoadingState.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import DatePicker from '@cscro8/ui/Components/Forms/DatePicker.vue';
+import FilterButtons from '@cscro8/ui/Components/UI/FilterButtons.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
 import ColumnChart from '@/Components/Charts/ColumnChart.vue';
 import DonutChart from '@/Components/Charts/DonutChart.vue';
 import RankedBars from '@/Components/Charts/RankedBars.vue';
@@ -137,8 +140,8 @@ const turn = (step) => {
 };
 const onSelect = ({ group, index }) => openDrill(chartSeries.value[index].key, group);
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
+const presetOptions = computed(() => presets.map((preset) => ({ value: preset.key, label: preset.label })));
+const choosePreset = (key) => usePreset(presets.find((preset) => preset.key === key));
 const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
 </script>
 
@@ -177,26 +180,14 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
         </div>
 
         <form class="surface-raised mb-6 flex flex-wrap items-end gap-4 p-4" @submit.prevent="apply()">
-            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Quick ranges">
-                <button
-                    v-for="preset in presets"
-                    :key="preset.key"
-                    type="button"
-                    class="rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    :class="activePreset === preset.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-muted hover:border-primary hover:text-primary'"
-                    :aria-pressed="activePreset === preset.key"
-                    @click="usePreset(preset)"
-                >
-                    {{ preset.label }}
-                </button>
-            </div>
-            <div>
+            <FilterButtons :model-value="activePreset" :options="presetOptions" label="Quick ranges" variant="pills" @update:model-value="choosePreset" />
+            <div class="w-44">
                 <label for="from" class="mb-1 block text-xs font-semibold text-text-muted uppercase">From</label>
-                <input id="from" v-model="range.from" type="date" :class="inputClass" required />
+                <DatePicker id="from" v-model="range.from" :max="range.to || null" required />
             </div>
-            <div>
+            <div class="w-44">
                 <label for="to" class="mb-1 block text-xs font-semibold text-text-muted uppercase">To</label>
-                <input id="to" v-model="range.to" type="date" :class="inputClass" required />
+                <DatePicker id="to" v-model="range.to" :min="range.from || null" required />
             </div>
             <div class="w-44">
                 <label for="office" class="mb-1 block text-xs font-semibold text-text-muted uppercase">Office</label>
@@ -214,22 +205,22 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
         <template v-else>
             <div class="mt-6 grid gap-6 xl:grid-cols-3">
                 <div class="xl:col-span-2">
-                    <ChartCard :title="spels ? 'By eligibility' : 'By type'" description="Select a bar to list its records.">
+                    <Card class="h-full" :title="spels ? 'By eligibility' : 'By type'" description="Select a bar to list its records.">
                         <ColumnChart :labels="labels" :series="chartSeries" :label="spels ? 'Applications by eligibility' : 'Requests by type'" @select="onSelect" />
-                    </ChartCard>
+                    </Card>
                 </div>
 
-                <ChartCard v-if="spels" title="The path of an application" description="How far the applications of this period got.">
+                <Card class="h-full" v-if="spels" title="The path of an application" description="How far the applications of this period got.">
                     <RankedBars :items="funnel" color="primary" />
-                </ChartCard>
-                <ChartCard v-else title="Released, by sex" description="Of the requests released in this period.">
+                </Card>
+                <Card class="h-full" v-else title="Released, by sex" description="Of the requests released in this period.">
                     <DonutChart :segments="sexSegments" center-label="released" label="Released by sex" />
-                </ChartCard>
+                </Card>
             </div>
 
-            <ChartCard v-if="!spels" class="mt-6" title="Released, by action officer" description="Who handed over the most documents in this period.">
+            <Card v-if="!spels" class="mt-6 h-full" title="Released, by action officer" description="Who handed over the most documents in this period.">
                 <RankedBars :items="report.officers" color="success" empty-text="Nothing was released in this period." />
-            </ChartCard>
+            </Card>
 
             <section class="surface-raised mt-6 overflow-hidden" aria-labelledby="table-title">
                 <h2 id="table-title" class="px-5 pt-5 pb-3 text-base font-semibold text-text">The numbers</h2>
@@ -248,7 +239,7 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
                                     <button
                                         v-if="row[key] > 0"
                                         type="button"
-                                        class="rounded px-2 py-0.5 font-semibold text-primary underline-offset-2 hover:bg-info-bg hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                                        class="rounded px-2 py-0.5 font-semibold text-link underline-offset-2 hover:bg-info-bg hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                                         :aria-label="`${row[key]} ${label}, ${row.group}: show records`"
                                         @click="openDrill(key, row.group)"
                                     >{{ formatNumber(row[key]) }}</button>
@@ -260,7 +251,7 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
                             <tr>
                                 <th scope="row" class="sticky left-0 bg-surface-muted px-5 py-2.5 text-left">Total</th>
                                 <td v-for="(label, key) in report.columns" :key="key" class="px-4 py-2.5 text-right tabular-nums">
-                                    <button type="button" class="rounded px-2 py-0.5 text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" @click="openDrill(key)">{{ formatNumber(totals[key]) }}</button>
+                                    <button type="button" class="rounded px-2 py-0.5 text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" @click="openDrill(key)">{{ formatNumber(totals[key]) }}</button>
                                 </td>
                             </tr>
                         </tfoot>
@@ -270,7 +261,7 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
         </template>
 
         <Modal :open="drill.open" :title="drill.title" tone="primary" icon="chartBar" size="xl" @close="drill.open = false">
-            <p v-if="drill.state === 'loading'" class="py-10 text-center text-sm text-text-muted" role="status">Loading records…</p>
+            <LoadingState v-if="drill.state === 'loading'" label="Loading records…" />
             <Alert v-else-if="drill.state === 'error'" tone="danger">The records could not be loaded. Close this and try again.</Alert>
             <template v-else>
                 <p class="mb-3 text-sm text-text-muted">{{ formatNumber(drill.total) }} record(s)</p>
@@ -289,7 +280,7 @@ const officeOptions = [{ value: '', label: 'All offices' }, ...props.offices];
                         </thead>
                         <tbody class="divide-y divide-border">
                             <tr v-for="row in drill.data" :key="row.id">
-                                <td class="px-3 py-2 whitespace-nowrap"><a :href="`/admin/transactions/${row.id}/edit`" class="font-medium text-primary hover:underline">#{{ row.id }}</a></td>
+                                <td class="px-3 py-2 whitespace-nowrap"><a :href="`/admin/transactions/${row.id}/edit`" class="font-medium text-link hover:underline">#{{ row.id }}</a></td>
                                 <td class="px-3 py-2 font-medium">{{ personName(row.name) }}</td>
                                 <td class="px-3 py-2">{{ spels ? row.eligibility ?? '—' : row.type }}</td>
                                 <td class="px-3 py-2">{{ row.office }}</td>

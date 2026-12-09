@@ -18,8 +18,15 @@ export default defineConfig({
         tailwindcss(),
         vue(),
     ],
+    resolve: {
+        // The shared UI kit (@cscro8/ui, linked from ../csc-ui) carries no Vue of its own.
+        dedupe: ['vue', '@inertiajs/vue3'],
+    },
     server: {
         host: 'localhost',
+        fs: {
+            allow: ['.', '../csc-ui'],
+        },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

@@ -115,7 +115,7 @@ onBeforeUnmount(() => clearTimeout(timer));
             v-show="open"
             :id="`${id}-suggestions`"
             role="listbox"
-            class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-surface py-1 text-sm shadow-lg"
+            class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-surface py-1 text-sm shadow-menu"
         >
             <li
                 v-for="(person, index) in results"

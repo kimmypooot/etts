@@ -3,12 +3,13 @@ import { personName } from '@/Utils/text.js';
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
 import HeroBanner from '@/Components/Dashboard/HeroBanner.vue';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
 import ColumnChart from '@/Components/Charts/ColumnChart.vue';
 import { formatNumber } from '@/Components/Charts/palette.js';
 import { formatDate } from '@/Utils/format.js';
@@ -71,13 +72,13 @@ const cards = computed(() => [
 
             <div class="mt-6 grid gap-6 xl:grid-cols-3">
                 <div class="xl:col-span-2">
-                    <ChartCard title="Filed in the last six months" description="Applications and requests filed at your office.">
+                    <Card class="h-full" title="Filed in the last six months" description="Applications and requests filed at your office.">
                         <ColumnChart :labels="chart.labels" :series="series" stacked :height="250" label="Filed in the last six months" />
-                    </ChartCard>
+                    </Card>
                 </div>
 
-                <ChartCard title="Where things stand" description="By type and stage.">
-                    <p v-if="matrix.length === 0" class="py-6 text-center text-sm text-text-muted">Nothing filed yet.</p>
+                <Card class="h-full" title="Where things stand" description="By type and stage.">
+                    <EmptyState v-if="matrix.length === 0" compact title="Nothing filed yet." />
                     <div v-else class="-mx-2 overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead class="table-head">
@@ -100,25 +101,25 @@ const cards = computed(() => [
                             </tbody>
                         </table>
                     </div>
-                </ChartCard>
+                </Card>
             </div>
 
             <div class="mt-6">
-                <ChartCard title="Waiting to be forwarded" description="Applications submitted more than ten days ago and still not sent to the Regional Office, oldest first.">
+                <Card class="h-full" title="Waiting to be forwarded" description="Applications submitted more than ten days ago and still not sent to the Regional Office, oldest first.">
                     <div v-if="aging.length === 0" class="flex items-center gap-3 py-4 text-sm text-text-muted">
-                        <span class="flex size-9 items-center justify-center rounded-full bg-success-bg text-success"><Icon name="checkCircle" size="sm" /></span>
+                        <span class="flex size-9 items-center justify-center rounded-full bg-success-bg text-success-fg"><Icon name="checkCircle" size="sm" /></span>
                         Nothing is overdue. Good work.
                     </div>
                     <ul v-else class="divide-y divide-border text-sm">
                         <li v-for="row in aging" :key="row.id" class="flex items-center justify-between gap-3 py-2.5">
                             <span class="min-w-0">
-                                <Link :href="`/fo/transactions/${row.id}/edit`" class="block truncate font-medium text-primary hover:underline">#{{ row.id }} {{ personName(row.name) }}</Link>
+                                <Link :href="`/fo/transactions/${row.id}/edit`" class="block truncate font-medium text-link hover:underline">#{{ row.id }} {{ personName(row.name) }}</Link>
                                 <span class="text-xs text-text-muted">{{ row.type }} · filed {{ formatDate(row.date) }}</span>
                             </span>
-                            <span class="shrink-0 rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning">{{ row.days }} days</span>
+                            <span class="shrink-0 rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning-fg">{{ row.days }} days</span>
                         </li>
                     </ul>
-                </ChartCard>
+                </Card>
             </div>
         </template>
     </StaffLayout>
