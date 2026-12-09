@@ -69,7 +69,7 @@ const center = computed(() => (hovered.value === null ? { value: total.value, te
             </svg>
             <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
                 <span class="text-2xl font-bold text-text tabular-nums">{{ formatNumber(center.value) }}</span>
-                <span class="mt-0.5 text-[11px] leading-tight text-text-muted">{{ center.text }}</span>
+                <span class="mt-0.5 text-2xs leading-tight text-text-muted">{{ center.text }}</span>
             </div>
         </div>
 

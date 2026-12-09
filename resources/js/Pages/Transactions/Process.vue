@@ -2,11 +2,13 @@
 import { computed, ref, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import ErrorSummary from '@cscro8/ui/Components/Feedback/ErrorSummary.vue';
+import { useUnsavedChanges } from '@cscro8/ui/Composables/useUnsavedChanges.js';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import TransactionTypeBadge from '@/Components/Transactions/TransactionTypeBadge.vue';
 import StepBar from '@/Components/Process/StepBar.vue';
@@ -64,6 +66,8 @@ watch(
         form.reset();
     },
 );
+
+useUnsavedChanges(() => form.isDirty && editable.value);
 
 const current = ref(props.step);
 watch(
@@ -136,7 +140,7 @@ const hasOriginal = computed(() => props.attachments.some((a) => a.slot === 2));
             <span class="inline-flex items-center gap-1">
                 <Icon name="documentText" size="sm" />
                 <template v-if="record.official_receipt">OR {{ record.official_receipt }}</template>
-                <span v-else class="rounded bg-danger-bg px-1.5 py-0.5 text-xs font-semibold text-danger">No OR</span>
+                <span v-else class="rounded bg-danger-bg px-1.5 py-0.5 text-xs font-semibold text-danger-fg">No OR</span>
             </span>
         </div>
 
@@ -156,6 +160,8 @@ const hasOriginal = computed(() => props.attachments.some((a) => a.slot === 2));
                     <p class="text-xs font-semibold tracking-wide text-text-muted uppercase">Step {{ current }} of {{ last }}</p>
                     <h2 :id="`step-${current}-heading`" class="text-lg font-semibold text-text">{{ currentStep.label }}</h2>
                 </div>
+
+                <ErrorSummary :errors="form.errors" class="mb-5" />
 
                 <PersonalStep v-if="current === 1" :form="form" :options="options" :readonly="locked" />
                 <EligibilityStep v-else-if="current === 2" :form="form" :options="options" :readonly="locked" />

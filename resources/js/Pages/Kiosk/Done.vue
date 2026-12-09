@@ -55,7 +55,7 @@ onBeforeUnmount(() => clearInterval(timer));
 
             <ol class="chart-rise mx-auto mt-9 max-w-md space-y-3 text-left" style="animation-delay: 800ms">
                 <li v-for="(text, index) in steps" :key="text" class="flex items-start gap-4 rounded-2xl bg-white/75 p-4">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-csc-blue text-base font-semibold text-white">{{ index + 1 }}</span>
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-base font-semibold text-white">{{ index + 1 }}</span>
                     <span class="pt-1 text-lg text-text">{{ text }}</span>
                 </li>
             </ol>

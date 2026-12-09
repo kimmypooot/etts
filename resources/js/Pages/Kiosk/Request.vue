@@ -187,10 +187,10 @@ const review = computed(() => {
     <KioskLayout>
         <div class="mx-auto max-w-3xl">
             <div class="mb-6 flex items-center justify-between gap-3">
-                <button type="button" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-base font-medium text-text-muted hover:bg-white/80 hover:text-text focus:outline-none focus-visible:ring-4 focus-visible:ring-csc-blue-light/40" @click="leave">
+                <button type="button" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-base font-medium text-text-muted hover:bg-white/80 hover:text-text focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-light/40" @click="leave">
                     <KioskIcon name="arrowLeft" :size="20" /> Cancel
                 </button>
-                <p class="rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-primary shadow-sm">{{ type }}</p>
+                <p class="rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-link shadow-sm">{{ type }}</p>
             </div>
 
             <div class="rounded-[2rem] border border-white bg-white/90 p-6 shadow-[0_30px_60px_-34px_rgb(42_51_143/0.5)] backdrop-blur sm:p-10">
@@ -209,17 +209,17 @@ const review = computed(() => {
                             <p class="mt-2 text-lg text-text-muted">A short note about your information.</p>
                         </header>
                         <div class="flex gap-4 rounded-2xl bg-info-bg p-5 sm:p-6" role="note">
-                            <KioskIcon name="shield" :size="30" class="mt-0.5 shrink-0 text-primary" />
+                            <KioskIcon name="shield" :size="30" class="mt-0.5 shrink-0 text-link" />
                             <div class="space-y-2 text-lg leading-relaxed text-text">
                                 <h2 class="font-semibold">Data Privacy Notice</h2>
                                 <p>In line with Republic Act No. 10173, the Data Privacy Act of 2012, the information you give here is used only to verify and process your request and to contact you about it. It will not be shared with others without your consent.</p>
                             </div>
                         </div>
-                        <label class="flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-5 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-csc-blue-light/40" :class="form.privacy_acknowledged ? 'border-csc-blue bg-info-bg/60' : errorOf('privacy_acknowledged') ? 'border-csc-red' : 'border-border-strong/40'">
-                            <input v-model="form.privacy_acknowledged" type="checkbox" class="mt-1 size-7 shrink-0 accent-csc-blue" :aria-invalid="!!errorOf('privacy_acknowledged')" />
+                        <label class="flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-5 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary-light/40" :class="form.privacy_acknowledged ? 'border-primary bg-info-bg/60' : errorOf('privacy_acknowledged') ? 'border-danger' : 'border-border-strong/40'">
+                            <input v-model="form.privacy_acknowledged" type="checkbox" class="mt-1 size-7 shrink-0 accent-primary" :aria-invalid="!!errorOf('privacy_acknowledged')" />
                             <span class="text-lg font-medium text-text">I have read and understood the Data Privacy Notice.</span>
                         </label>
-                        <p v-if="errorOf('privacy_acknowledged')" class="flex items-center gap-2 text-base font-medium text-danger" role="alert"><KioskIcon name="alert" :size="20" />{{ errorOf('privacy_acknowledged') }}</p>
+                        <p v-if="errorOf('privacy_acknowledged')" class="flex items-center gap-2 text-base font-medium text-danger-fg" role="alert"><KioskIcon name="alert" :size="20" />{{ errorOf('privacy_acknowledged') }}</p>
                     </section>
 
                     <!-- Eligibility (special eligibility only) -->
@@ -232,21 +232,21 @@ const review = computed(() => {
                             <label
                                 v-for="item in featured"
                                 :key="item.code"
-                                class="relative flex min-h-40 cursor-pointer flex-col justify-between rounded-2xl border-2 p-5 transition duration-150 active:scale-[0.98] has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-csc-blue-light/40"
-                                :class="form.elig_code === item.code ? 'border-csc-blue bg-info-bg shadow-md' : 'border-border-strong/40 bg-surface hover:border-csc-blue-light hover:shadow'"
+                                class="relative flex min-h-40 cursor-pointer flex-col justify-between rounded-2xl border-2 p-5 transition duration-150 active:scale-[0.98] has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary-light/40"
+                                :class="form.elig_code === item.code ? 'border-primary bg-info-bg shadow-md' : 'border-border-strong/40 bg-surface hover:border-primary-light hover:shadow'"
                             >
                                 <input v-model="form.elig_code" type="radio" name="elig" :value="item.code" class="sr-only" />
-                                <span class="inline-flex w-fit rounded-lg px-3 py-1 text-lg font-semibold" :class="form.elig_code === item.code ? 'bg-csc-blue text-white' : 'bg-surface-muted text-primary'">{{ item.code }}</span>
+                                <span class="inline-flex w-fit rounded-lg px-3 py-1 text-lg font-semibold" :class="form.elig_code === item.code ? 'bg-primary text-white' : 'bg-surface-muted text-link'">{{ item.code }}</span>
                                 <span class="mt-4 text-lg leading-snug font-medium text-text">{{ item.name }}</span>
-                                <KioskIcon v-if="form.elig_code === item.code" name="check" :size="26" :stroke="2.6" class="absolute top-4 right-4 text-csc-blue" />
+                                <KioskIcon v-if="form.elig_code === item.code" name="check" :size="26" :stroke="2.6" class="absolute top-4 right-4 text-link" />
                             </label>
                         </div>
                         <div v-if="others.length">
                             <label for="other-elig" class="mb-1.5 block text-base font-semibold text-text">Another special eligibility</label>
                             <select
                                 id="other-elig"
-                                class="block h-14 w-full rounded-2xl border-2 bg-surface px-5 text-lg text-text shadow-sm focus:outline-none focus:ring-4 focus:ring-csc-blue-light/25"
-                                :class="otherSelected ? 'border-csc-blue' : 'border-border-strong/40'"
+                                class="block h-14 w-full rounded-2xl border-2 bg-surface px-5 text-lg text-text shadow-sm focus:outline-none focus:ring-4 focus:ring-primary-light/25"
+                                :class="otherSelected ? 'border-primary' : 'border-border-strong/40'"
                                 :value="otherSelected ? form.elig_code : ''"
                                 @change="form.elig_code = $event.target.value"
                             >
@@ -254,7 +254,7 @@ const review = computed(() => {
                                 <option v-for="item in others" :key="item.code" :value="item.code">{{ item.name }} ({{ item.code }})</option>
                             </select>
                         </div>
-                        <p v-if="errorOf('elig_code')" class="flex items-center gap-2 text-base font-medium text-danger" role="alert" aria-invalid="true"><KioskIcon name="alert" :size="20" />{{ errorOf('elig_code') }}</p>
+                        <p v-if="errorOf('elig_code')" class="flex items-center gap-2 text-base font-medium text-danger-fg" role="alert" aria-invalid="true"><KioskIcon name="alert" :size="20" />{{ errorOf('elig_code') }}</p>
                     </section>
 
                     <!-- Eligibility record (certification and authentication) -->
@@ -337,16 +337,16 @@ const review = computed(() => {
                         </header>
 
                         <div v-if="duplicate" class="rounded-2xl border-2 border-warning-border bg-warning-bg p-6" role="alert">
-                            <h2 class="flex items-center gap-2 text-xl font-semibold text-warning"><KioskIcon name="alert" :size="26" /> We could not accept this application</h2>
+                            <h2 class="flex items-center gap-2 text-xl font-semibold text-warning-fg"><KioskIcon name="alert" :size="26" /> We could not accept this application</h2>
                             <p class="mt-2 text-lg leading-relaxed text-text">{{ form.errors.form }}</p>
                             <KButton class="mt-5" variant="secondary" :href="base">Choose another service</KButton>
                         </div>
-                        <div v-else-if="form.errors.form" class="flex items-start gap-3 rounded-2xl bg-danger-bg p-5 text-lg font-medium text-danger" role="alert"><KioskIcon name="alert" :size="26" class="shrink-0" />{{ form.errors.form }}</div>
+                        <div v-else-if="form.errors.form" class="flex items-start gap-3 rounded-2xl bg-danger-bg p-5 text-lg font-medium text-danger-fg" role="alert"><KioskIcon name="alert" :size="26" class="shrink-0" />{{ form.errors.form }}</div>
 
                         <div v-for="block in review" :key="block.section" class="rounded-2xl border border-border bg-surface p-5 sm:p-6">
                             <div class="mb-3 flex items-center justify-between gap-3">
                                 <h2 class="text-xl font-semibold text-text">{{ block.title }}</h2>
-                                <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-base font-semibold text-primary hover:bg-info-bg focus:outline-none focus-visible:ring-4 focus-visible:ring-csc-blue-light/40" @click="goTo(block.go)"><KioskIcon name="edit" :size="18" /> Change</button>
+                                <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-base font-semibold text-link hover:bg-info-bg focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-light/40" @click="goTo(block.go)"><KioskIcon name="edit" :size="18" /> Change</button>
                             </div>
                             <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                                 <div v-for="[label, value] in block.items" :key="label" class="min-w-0">
@@ -373,9 +373,9 @@ const review = computed(() => {
         <Teleport to="body">
             <div v-if="warning" class="fixed inset-0 z-50 flex items-center justify-center bg-text/60 p-6 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="idle-title">
                 <div class="chart-rise w-full max-w-lg rounded-[2rem] bg-surface p-9 text-center shadow-2xl">
-                    <span class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-warning-bg text-warning"><KioskIcon name="clock" :size="40" /></span>
+                    <span class="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-warning-bg text-warning-fg"><KioskIcon name="clock" :size="40" /></span>
                     <h2 id="idle-title" class="text-3xl font-semibold text-text">Are you still there?</h2>
-                    <p class="mt-3 text-lg text-text-muted">To protect your information, this form will be cleared in <strong class="text-3xl font-semibold text-csc-red tabular-nums">{{ remaining }}</strong> seconds.</p>
+                    <p class="mt-3 text-lg text-text-muted">To protect your information, this form will be cleared in <strong class="text-3xl font-semibold text-danger-fg tabular-nums">{{ remaining }}</strong> seconds.</p>
                     <KButton class="mt-7" block @click="stillHere">I am still here</KButton>
                 </div>
             </div>

@@ -1,6 +1,6 @@
 <script setup>
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 /**
  * A board row's buttons, exactly as the server lists them

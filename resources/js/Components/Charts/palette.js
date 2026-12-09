@@ -13,9 +13,9 @@ export const seriesColors = [
 ];
 
 export const toneColors = {
-    primary: 'var(--color-csc-blue)',
-    info: 'var(--color-csc-blue-light)',
-    success: 'var(--color-success)',
+    primary: 'var(--color-chart-1)',
+    info: 'var(--color-chart-1)',
+    success: 'var(--color-success-fg)',
     warning: 'var(--color-chart-5)',
     danger: 'var(--color-csc-red)',
     neutral: 'var(--color-chart-neutral)',
@@ -23,11 +23,11 @@ export const toneColors = {
 
 /** Soft tinted background and strong foreground for each tone, for chips and icon bubbles. */
 export const toneChips = {
-    primary: 'bg-info-bg text-primary',
-    info: 'bg-info-bg text-csc-blue-light',
-    success: 'bg-success-bg text-success',
-    warning: 'bg-warning-bg text-warning',
-    danger: 'bg-danger-bg text-danger',
+    primary: 'bg-info-bg text-link',
+    info: 'bg-info-bg text-info-fg',
+    success: 'bg-success-bg text-success-fg',
+    warning: 'bg-warning-bg text-warning-fg',
+    danger: 'bg-danger-bg text-danger-fg',
     neutral: 'bg-surface-muted text-text-muted',
 };
 

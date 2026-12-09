@@ -2,18 +2,17 @@
 import { reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import TextInput from '@/Components/Forms/TextInput.vue';
-import InputError from '@/Components/Forms/InputError.vue';
-import Checkbox from '@/Components/Forms/Checkbox.vue';
-import { confirm } from '@/Composables/useDialog';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Checkbox from '@cscro8/ui/Components/Forms/Checkbox.vue';
+import { confirm } from '@cscro8/ui/Composables/useDialog.js';
 
 const props = defineProps({
     centers: { type: Object, required: true },
@@ -78,8 +77,6 @@ const remove = async (center) => {
     }
 };
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-focus-ring';
 </script>
 
 <template>
@@ -101,10 +98,7 @@ const inputClass =
 
         <div class="mb-4 rounded-lg border border-border bg-surface p-4">
             <label for="search" class="sr-only">Search places</label>
-            <div class="relative max-w-md">
-                <Icon name="search" size="sm" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted" />
-                <input id="search" v-model="filters.search" type="search" placeholder="Search by place or country" :class="[inputClass, 'pl-9']" />
-            </div>
+            <SearchInput id="search" v-model="filters.search" placeholder="Search by place or country" class="max-w-md" />
         </div>
 
         <Table :empty="centers.data.length === 0">
@@ -159,10 +153,8 @@ const inputClass =
 
         <Modal :open="formOpen" :title="editing ? 'Edit place' : 'Add place'" :tone="editing ? 'primary' : 'success'" icon="tag" @close="formOpen = false">
             <form id="exam-center-form" class="space-y-4" @submit.prevent="saveForm">
-                <TextInput id="center-name" v-model="form.name" label="Place" required :invalid="!!form.errors.name" />
-                <InputError :message="form.errors.name" />
-                <TextInput id="center-country" v-model="form.country" label="Country" required :invalid="!!form.errors.country" />
-                <InputError :message="form.errors.country" />
+                <TextInput id="center-name" v-model="form.name" label="Place" required :error="form.errors.name" />
+                <TextInput id="center-country" v-model="form.country" label="Country" required :error="form.errors.country" />
                 <Checkbox id="center-active" v-model="form.is_active" label="Offer this place on the forms" />
             </form>
             <template #footer>

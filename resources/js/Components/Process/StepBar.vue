@@ -1,5 +1,5 @@
 <script setup>
-import Icon from '@/Components/UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 // The five steps. A step is reachable once every step before it is complete
 // (`reachable` is the furthest one); done steps show a check.
@@ -24,13 +24,13 @@ defineEmits(['go']);
                     :class="
                         step.number === current
                             ? 'border-primary bg-primary text-white'
-                            : 'border-border bg-surface text-text hover:border-primary hover:text-primary'
+                            : 'border-border bg-surface text-text hover:border-primary hover:text-link'
                     "
                     @click="$emit('go', step.number)"
                 >
                     <span
                         class="flex size-5 items-center justify-center rounded-full text-xs tabular-nums"
-                        :class="step.number === current ? 'bg-white/20' : step.number < 5 && step.missing.length === 0 ? 'bg-success-bg text-success' : 'bg-surface-muted'"
+                        :class="step.number === current ? 'bg-white/20' : step.number < 5 && step.missing.length === 0 ? 'bg-success-bg text-success-fg' : 'bg-surface-muted'"
                     >
                         <Icon v-if="step.number !== current && step.number < 5 && step.missing.length === 0" name="check" size="sm" />
                         <template v-else>{{ step.number }}</template>

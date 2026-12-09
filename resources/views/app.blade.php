@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#2A338F">
 
+    {{-- Apply the remembered appearance before first paint (see useTheme.js). --}}
+    <script nonce="{{ Vite::cspNonce() }}">
+        (function () {
+            try {
+                var t = localStorage.getItem('etts-theme');
+                var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+            } catch (e) {}
+        })();
+    </script>
+
     <title inertia>{{ config('app.name', 'ETTS') }}</title>
     <meta name="description" content="ESD Transactions Tracking System, CSC Regional Office VIII.">
 

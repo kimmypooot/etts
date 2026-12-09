@@ -40,17 +40,17 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="relative flex min-h-dvh flex-col overflow-hidden bg-surface-muted">
-        <header class="relative z-10 border-b border-border bg-white">
+        <header class="relative z-10 border-b border-border bg-surface">
             <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
                 <div class="flex items-center gap-3.5">
                     <img :src="logo" alt="" class="h-12 w-auto" draggable="false" />
                     <div class="leading-tight">
-                        <p class="text-base font-semibold text-primary sm:text-lg">Civil Service Commission</p>
+                        <p class="text-base font-semibold text-link sm:text-lg">Civil Service Commission</p>
                         <p class="text-xs text-text-muted sm:text-sm">Regional Office VIII · Examination Services</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-5 text-right">
-                    <div v-if="page.props.terminal" class="hidden items-center gap-2 rounded-full bg-success-bg px-3.5 py-1.5 text-sm font-medium text-success sm:flex">
+                    <div v-if="page.props.terminal" class="hidden items-center gap-2 rounded-full bg-success-bg px-3.5 py-1.5 text-sm font-medium text-success-fg sm:flex">
                         <span class="relative flex size-2.5"><span class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span class="relative inline-flex size-2.5 rounded-full bg-success" /></span>
                         {{ page.props.terminal.office_code }}
                     </div>

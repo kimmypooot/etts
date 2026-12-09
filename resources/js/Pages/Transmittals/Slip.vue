@@ -2,9 +2,9 @@
 import { computed, reactive } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 import PersonInput from '@/Components/Forms/PersonInput.vue';
 
 /**
@@ -87,7 +87,7 @@ const rows = computed(() =>
 const print = () => window.print();
 
 const fieldClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
+    'block w-full form-control px-3 py-2';
 </script>
 
 <template>

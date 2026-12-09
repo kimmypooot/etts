@@ -29,7 +29,7 @@ const max = computed(() => Math.max(1, ...props.items.map((item) => item.value))
                 class="group block rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
                 <div class="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                    <span class="min-w-0 truncate font-medium text-text group-hover:text-primary" :title="item.label">
+                    <span class="min-w-0 truncate font-medium text-text group-hover:text-link" :title="item.label">
                         <span class="mr-2 inline-block w-4 text-right text-xs text-text-muted tabular-nums">{{ i + 1 }}</span>{{ item.label }}
                     </span>
                     <span class="shrink-0 font-semibold text-text tabular-nums">{{ format(item.value) }}</span>

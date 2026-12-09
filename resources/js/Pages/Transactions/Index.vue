@@ -3,22 +3,24 @@ import { personName } from '@/Utils/text.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Tabs from '@cscro8/ui/Components/UI/Tabs.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import FilterBar from '@/Components/Forms/FilterBar.vue';
 import FilterField from '@/Components/Forms/FilterField.vue';
 import SearchInput from '@/Components/Forms/SearchInput.vue';
 import DateRange from '@/Components/Forms/DateRange.vue';
-import Checkbox from '@/Components/Forms/Checkbox.vue';
-import TextInput from '@/Components/Forms/TextInput.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
+import Checkbox from '@cscro8/ui/Components/Forms/Checkbox.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import TransactionTypeBadge from '@/Components/Transactions/TransactionTypeBadge.vue';
 import StatusChips from '@/Components/Transactions/StatusChips.vue';
@@ -26,7 +28,7 @@ import TimelineModal from '@/Components/Transactions/TimelineModal.vue';
 import RowActions from '@/Components/Transactions/RowActions.vue';
 import ActionDialog from '@/Components/Transactions/ActionDialog.vue';
 import { useAuthorization } from '@/Composables/useAuthorization';
-import { alert, confirm } from '@/Composables/useDialog';
+import { alert, confirm } from '@cscro8/ui/Composables/useDialog.js';
 import { formatDate } from '@/Utils/format.js';
 import { useRowFlash } from '@/Composables/useRowFlash';
 import { useLiveRefresh } from '@/Composables/useLiveRefresh';
@@ -96,6 +98,11 @@ const switchBoard = (board) => {
 const sortBy = (column) =>
     visit({ sort: column, dir: props.filters.sort === column && props.filters.dir === 'asc' ? 'desc' : 'asc' });
 const ariaSort = (column) => (props.filters.sort === column ? (props.filters.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+
+const boards = computed(() => [
+    { key: 'active', label: `Active (${props.counts.active.toLocaleString('en-PH')})` },
+    { key: 'history', label: `History (${props.counts.history.toLocaleString('en-PH')})` },
+]);
 
 const typeOptions = [{ value: '', label: 'All types' }, ...props.options.types];
 const officeOptions = [{ value: 'all', label: 'All offices' }, ...props.options.offices];
@@ -239,8 +246,6 @@ const openQuick = (row) => {
 const submitQuick = () =>
     quickForm.patch(`/admin/transactions/${quick.value.id}/quick`, { preserveScroll: true, onSuccess: () => (quick.value = null) });
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 </script>
 
 <template>
@@ -263,21 +268,7 @@ const inputClass =
             </template>
         </PageHeader>
 
-        <div class="mb-4 flex gap-1 border-b border-border" role="tablist" aria-label="Boards">
-            <button
-                v-for="board in [{ key: 'active', label: 'Active' }, { key: 'history', label: 'History' }]"
-                :key="board.key"
-                type="button"
-                role="tab"
-                :aria-selected="props.filters.board === board.key"
-                class="-mb-px border-b-2 px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                :class="props.filters.board === board.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text'"
-                @click="switchBoard(board.key)"
-            >
-                {{ board.label }}
-                <span class="ml-1 rounded-full bg-surface-muted px-2 py-0.5 text-xs">{{ counts[board.key].toLocaleString('en-PH') }}</span>
-            </button>
-        </div>
+        <Tabs :model-value="props.filters.board" :tabs="boards" @update:model-value="switchBoard" />
 
         <FilterBar :active="anyFilter" @clear="clearFilters">
             <template #chips>
@@ -336,7 +327,7 @@ const inputClass =
                         <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-text-muted">
                             <span class="tabular-nums">#{{ row.id }}</span>
                             <span v-if="row.eligibility">· {{ row.eligibility }}</span>
-                            <span v-if="!row.official_receipt" class="rounded bg-danger-bg px-1.5 py-0.5 font-semibold text-danger">No OR</span>
+                            <span v-if="!row.official_receipt" class="rounded bg-danger-bg px-1.5 py-0.5 font-semibold text-danger-fg">No OR</span>
                         </div>
                     </td>
                     <td><TransactionTypeBadge :type="row.type" /></td>
@@ -351,18 +342,21 @@ const inputClass =
             </tbody>
         </Table>
 
-        <Pagination
-            :summary="footerSummary"
-            :prev-url="transactions.prev_page_url"
-            :next-url="transactions.next_page_url"
-            :current-page="transactions.current_page"
-            :last-page="transactions.last_page"
-        />
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p class="text-text-muted">{{ footerSummary }}</p>
+            <Pagination
+                class="mt-0!"
+                :prev-url="transactions.prev_page_url"
+                :next-url="transactions.next_page_url"
+                :current-page="transactions.current_page"
+                :last-page="transactions.last_page"
+            />
+        </div>
 
         <!-- Batch bar: pinned to the bottom of the screen so selecting a row never moves the table. -->
         <div
             v-if="selected.length"
-            class="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-surface p-3 text-sm shadow-lg"
+            class="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-surface p-3 text-sm shadow-menu"
             role="region"
             aria-label="Selected transactions"
         >
@@ -409,18 +403,17 @@ const inputClass =
         <Modal :open="quick !== null" :title="quick ? `Quick edit #${quick.id}` : ''" tone="primary" icon="pencil" @close="quick = null">
             <form id="quick-form" class="space-y-4" @submit.prevent="submitQuick">
                 <p v-if="quick" class="text-sm text-text-muted">{{ personName(quick.name) }}</p>
-                <TextInput id="quick-or" v-model="quickForm.official_receipt" label="OR number" :invalid="!!quickForm.errors.official_receipt" />
-                <p v-if="quickForm.errors.official_receipt" class="text-sm text-danger">{{ quickForm.errors.official_receipt }}</p>
+                <TextInput id="quick-or" v-model="quickForm.official_receipt" label="OR number" :error="quickForm.errors.official_receipt" />
                 <div class="grid gap-3 sm:grid-cols-3">
-                    <TextInput id="quick-sent" v-model="quickForm.date_sent_to_ro" type="date" label="Sent to RO" :invalid="!!quickForm.errors.date_sent_to_ro" />
-                    <TextInput id="quick-received" v-model="quickForm.date_received_ro" type="date" label="Received by AO" :invalid="!!quickForm.errors.date_received_ro" />
-                    <TextInput id="quick-completed" v-model="quickForm.date_completed" type="date" label="Completed" :invalid="!!quickForm.errors.date_completed" />
+                    <TextInput id="quick-sent" v-model="quickForm.date_sent_to_ro" type="date" label="Sent to RO" :error="quickForm.errors.date_sent_to_ro" />
+                    <TextInput id="quick-received" v-model="quickForm.date_received_ro" type="date" label="Received by AO" :error="quickForm.errors.date_received_ro" />
+                    <TextInput id="quick-completed" v-model="quickForm.date_completed" type="date" label="Completed" :error="quickForm.errors.date_completed" />
                 </div>
                 <FormGroup id="quick-details" label="Details" :error="quickForm.errors.transaction_details">
-                    <textarea id="quick-details" v-model="quickForm.transaction_details" rows="2" maxlength="500" :class="inputClass" />
+                    <Textarea id="quick-details" v-model="quickForm.transaction_details" :rows="2" :maxlength="500" />
                 </FormGroup>
                 <FormGroup id="quick-remarks" label="Remarks" :error="quickForm.errors.remarks">
-                    <textarea id="quick-remarks" v-model="quickForm.remarks" rows="3" maxlength="1000" :class="inputClass" />
+                    <Textarea id="quick-remarks" v-model="quickForm.remarks" :rows="3" :maxlength="1000" />
                 </FormGroup>
             </form>
             <template #footer>
@@ -439,9 +432,9 @@ const inputClass =
                     <Select id="delete-reason" v-model="deleteForm.reason" :options="deleteReasons" required />
                 </FormGroup>
                 <FormGroup id="delete-note" :label="`Explain (${options.noteMin} to ${options.noteMax} characters)`" required :error="deleteForm.errors.note">
-                    <textarea id="delete-note" v-model="deleteForm.note" rows="3" :minlength="options.noteMin" :maxlength="options.noteMax" required :class="inputClass" />
+                    <Textarea id="delete-note" v-model="deleteForm.note" :rows="3" :minlength="options.noteMin" :maxlength="options.noteMax" required />
                 </FormGroup>
-                <p v-if="deleteForm.errors.ids" class="text-sm text-danger">{{ deleteForm.errors.ids }}</p>
+                <p v-if="deleteForm.errors.ids" class="text-sm text-danger-fg">{{ deleteForm.errors.ids }}</p>
             </form>
             <template #footer>
                 <Button variant="secondary" @click="deleting = []">Cancel</Button>

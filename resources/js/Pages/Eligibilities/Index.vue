@@ -2,19 +2,19 @@
 import { reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Badge from '@/Components/UI/Badge.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import TextInput from '@/Components/Forms/TextInput.vue';
-import InputError from '@/Components/Forms/InputError.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
-import Select from '@/Components/Forms/Select.vue';
-import { confirm } from '@/Composables/useDialog';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
+import SearchInput from '@/Components/Forms/SearchInput.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
+import { confirm } from '@cscro8/ui/Composables/useDialog.js';
 
 const props = defineProps({
     eligibilities: { type: Object, required: true },
@@ -97,8 +97,6 @@ const remove = async (eligibility) => {
     }
 };
 
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-focus-ring';
 </script>
 
 <template>
@@ -120,10 +118,7 @@ const inputClass =
 
         <div class="mb-4 rounded-lg border border-border bg-surface p-4">
             <label for="search" class="sr-only">Search eligibilities</label>
-            <div class="relative max-w-md">
-                <Icon name="search" size="sm" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted" />
-                <input id="search" v-model="filters.search" type="search" placeholder="Search by code or title" :class="[inputClass, 'pl-9']" />
-            </div>
+            <SearchInput id="search" v-model="filters.search" placeholder="Search by code or title" class="max-w-md" />
         </div>
 
         <Table :empty="eligibilities.data.length === 0">
@@ -196,18 +191,15 @@ const inputClass =
 
         <Modal :open="formOpen" :title="editing ? 'Edit eligibility' : 'Add eligibility'" :tone="editing ? 'primary' : 'success'" icon="tag" @close="formOpen = false">
             <form id="eligibility-form" class="space-y-4" @submit.prevent="saveForm">
-                <TextInput id="eligibility-code" v-model="form.code" label="Code" required :invalid="!!form.errors.code" />
-                <InputError :message="form.errors.code" />
-                <TextInput id="eligibility-name" v-model="form.name" label="Title" required :invalid="!!form.errors.name" />
-                <InputError :message="form.errors.name" />
+                <TextInput id="eligibility-code" v-model="form.code" label="Code" required :error="form.errors.code" />
+                <TextInput id="eligibility-name" v-model="form.name" label="Title" required :error="form.errors.name" />
                 <FormGroup id="eligibility-category" label="Acquisition category" :error="form.errors.acquisition_category">
                     <Select id="eligibility-category" v-model="form.acquisition_category" :options="categoryOptions" :invalid="!!form.errors.acquisition_category" />
                 </FormGroup>
                 <FormGroup id="eligibility-level" label="Position level equivalent" :error="form.errors.position_level_equivalent">
                     <Select id="eligibility-level" v-model="form.position_level_equivalent" :options="levelOptions" :invalid="!!form.errors.position_level_equivalent" />
                 </FormGroup>
-                <TextInput id="eligibility-basis" v-model="form.legal_basis" label="Legal basis" :invalid="!!form.errors.legal_basis" />
-                <InputError :message="form.errors.legal_basis" />
+                <TextInput id="eligibility-basis" v-model="form.legal_basis" label="Legal basis" :error="form.errors.legal_basis" />
             </form>
             <template #footer>
                 <Button variant="secondary" @click="formOpen = false">Cancel</Button>

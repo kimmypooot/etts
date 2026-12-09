@@ -22,8 +22,8 @@ const meta = {
         icon: 'certificate',
         title: 'Certification',
         text: 'Request a copy of your Certificate of Eligibility (CoE).',
-        tint: 'bg-csc-blue',
-        soft: 'bg-info-bg text-primary',
+        tint: 'bg-primary',
+        soft: 'bg-info-bg text-link',
     },
     authentication: {
         icon: 'authenticate',
@@ -56,7 +56,7 @@ const cards = computed(() => props.types.map((item) => ({ ...item, ...meta[item.
 
     <KioskLayout wide>
         <section class="chart-rise pt-2 text-center sm:pt-6">
-            <p class="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-medium text-primary shadow-sm">
+            <p class="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-medium text-link shadow-sm">
                 <KioskIcon name="sparkle" :size="16" /> {{ terminal?.office }}
             </p>
             <h1 class="mt-5 text-5xl font-semibold tracking-tight text-text sm:text-6xl">Welcome!</h1>
@@ -67,7 +67,7 @@ const cards = computed(() => props.types.map((item) => ({ ...item, ...meta[item.
             <li v-for="(card, index) in cards" :key="card.slug" class="chart-rise" :style="{ animationDelay: `${120 + index * 90}ms` }">
                 <Link
                     :href="`${base}/request/${card.slug}`"
-                    class="group relative flex h-full min-h-48 flex-col overflow-hidden rounded-[1.75rem] border border-white bg-white/90 p-7 shadow-[0_20px_45px_-28px_rgb(42_51_143/0.55)] backdrop-blur transition duration-200 hover:-translate-y-1 hover:shadow-[0_28px_55px_-26px_rgb(42_51_143/0.65)] focus:outline-none focus-visible:ring-4 focus-visible:ring-csc-blue-light/50 active:scale-[0.985] sm:p-8"
+                    class="group relative flex h-full min-h-48 flex-col overflow-hidden rounded-[1.75rem] border border-white bg-white/90 p-7 shadow-[0_20px_45px_-28px_rgb(42_51_143/0.55)] backdrop-blur transition duration-200 hover:-translate-y-1 hover:shadow-[0_28px_55px_-26px_rgb(42_51_143/0.65)] focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-light/50 active:scale-[0.985] sm:p-8"
                 >
                     <span class="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full opacity-[0.12] transition duration-300 group-hover:scale-125 group-hover:opacity-20" :class="card.tint" aria-hidden="true" />
                     <span class="relative flex size-16 items-center justify-center rounded-2xl text-white shadow-lg transition duration-200 group-hover:scale-105 group-hover:-rotate-3" :class="card.tint">
@@ -85,9 +85,9 @@ const cards = computed(() => props.types.map((item) => ({ ...item, ...meta[item.
         <section class="chart-rise mx-auto mt-12 max-w-5xl" style="animation-delay: 520ms" aria-labelledby="how">
             <h2 id="how" class="mb-4 text-center text-sm font-semibold tracking-[0.2em] text-text-muted uppercase">How it works</h2>
             <ol class="grid gap-4 sm:grid-cols-3">
-                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-csc-blue text-lg font-semibold text-white">1</span><span><strong class="block text-lg font-semibold text-text">Choose</strong><span class="text-base text-text-muted">Pick the service you need.</span></span></li>
-                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-csc-blue text-lg font-semibold text-white">2</span><span><strong class="block text-lg font-semibold text-text">Fill in</strong><span class="text-base text-text-muted">Enter your details</span></span></li>
-                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-csc-blue text-lg font-semibold text-white">3</span><span><strong class="block text-lg font-semibold text-text">Get your number</strong><span class="text-base text-text-muted">Receive your priority number</span></span></li>
+                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-white">1</span><span><strong class="block text-lg font-semibold text-text">Choose</strong><span class="text-base text-text-muted">Pick the service you need.</span></span></li>
+                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-white">2</span><span><strong class="block text-lg font-semibold text-text">Fill in</strong><span class="text-base text-text-muted">Enter your details</span></span></li>
+                <li class="flex items-start gap-4 rounded-2xl bg-white/60 p-5"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-white">3</span><span><strong class="block text-lg font-semibold text-text">Get your number</strong><span class="text-base text-text-muted">Receive your priority number</span></span></li>
             </ol>
         </section>
     </KioskLayout>

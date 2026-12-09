@@ -1,10 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
 import SignatoryPicker from '@/Components/Transactions/SignatoryPicker.vue';
 
 const props = defineProps({
@@ -68,7 +68,7 @@ const cards = computed(() => {
         <ol class="grid gap-4 lg:grid-cols-2">
             <li v-for="(card, index) in cards" :key="card.key" class="rounded-lg border border-border bg-surface p-4" :class="{ 'lg:col-span-2': card.key === 'auth' }">
                 <div class="mb-1 flex items-center gap-2">
-                    <span class="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{{ index + 1 }}</span>
+                    <span class="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-link">{{ index + 1 }}</span>
                     <h3 class="text-sm font-semibold text-text">{{ card.title }}</h3>
                 </div>
                 <p class="mb-3 text-sm text-text-muted">{{ card.text }}</p>

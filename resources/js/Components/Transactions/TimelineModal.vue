@@ -1,9 +1,10 @@
 <script setup>
 import { ref, watch } from 'vue';
-import Modal from '../Feedback/Modal.vue';
-import Alert from '../Feedback/Alert.vue';
-import Badge from '../UI/Badge.vue';
-import EmptyState from '../UI/EmptyState.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
+import LoadingState from '@cscro8/ui/Components/UI/LoadingState.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
 import TransactionStatusBadge from './TransactionStatusBadge.vue';
 
 /**
@@ -69,7 +70,7 @@ const formatWhen = (iso) =>
             Reason: {{ timeline.deleted.reason }}<template v-if="timeline.deleted.note"> — {{ timeline.deleted.note }}</template>
         </Alert>
 
-        <p v-if="state === 'loading'" class="py-8 text-center text-sm text-text-muted" role="status">Loading history…</p>
+        <LoadingState v-if="state === 'loading'" label="Loading history…" />
         <Alert v-else-if="state === 'error'" tone="danger">The history could not be loaded. Close this and try again.</Alert>
         <EmptyState v-else-if="timeline.entries.length === 0" icon="clock" title="No history" description="Nothing has been recorded for this transaction." />
 

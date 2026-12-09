@@ -3,12 +3,13 @@ import { personName } from '@/Utils/text.js';
 import { computed, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 import HeroBanner from '@/Components/Dashboard/HeroBanner.vue';
 import StatCard from '@/Components/Dashboard/StatCard.vue';
-import ChartCard from '@/Components/Dashboard/ChartCard.vue';
-import SegmentedControl from '@/Components/Dashboard/SegmentedControl.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Card from '@cscro8/ui/Components/UI/Card.vue';
+import FilterButtons from '@cscro8/ui/Components/UI/FilterButtons.vue';
 import AreaChart from '@/Components/Charts/AreaChart.vue';
 import DonutChart from '@/Components/Charts/DonutChart.vue';
 import RankedBars from '@/Components/Charts/RankedBars.vue';
@@ -106,35 +107,35 @@ const formatWhen = (iso) =>
 
         <div class="mt-6 grid gap-6 xl:grid-cols-3">
             <div class="xl:col-span-2">
-                <ChartCard title="Filings over time" description="Special eligibility applications against certifications and authentications.">
+                <Card class="h-full" title="Filings over time" description="Special eligibility applications against certifications and authentications.">
                     <template #actions>
-                        <SegmentedControl v-model="range" :options="rangeOptions" label="Time range" />
+                        <FilterButtons v-model="range" :options="rangeOptions" label="Time range" variant="segmented" />
                     </template>
                     <AreaChart :labels="trend.labels" :series="series" label="Transactions filed" />
-                    <template #footer>{{ formatNumber(trend.total) }} transactions filed in this period. The last point is the current period so far.</template>
-                </ChartCard>
+                    <template #footer><p class="text-xs text-text-muted">{{ formatNumber(trend.total) }} transactions filed in this period. The last point is the current period so far.</p></template>
+                </Card>
             </div>
-            <ChartCard title="Where everything stands" description="All transactions on file.">
+            <Card class="h-full" title="Where everything stands" description="All transactions on file.">
                 <DonutChart :segments="statusMix" center-label="transactions" label="Transactions by stage" />
-            </ChartCard>
+            </Card>
         </div>
 
         <div class="mt-6 grid gap-6 lg:grid-cols-3">
-            <ChartCard title="By type" description="Filed in the last 12 months.">
+            <Card class="h-full" title="By type" description="Filed in the last 12 months.">
                 <RankedBars :items="typeItems" color="primary" />
-            </ChartCard>
-            <ChartCard title="Busiest offices" description="Filed in the last 12 months.">
+            </Card>
+            <Card class="h-full" title="Busiest offices" description="Filed in the last 12 months.">
                 <RankedBars :items="topOffices" color="info" />
-            </ChartCard>
-            <ChartCard title="Most applied-for eligibilities" description="Special eligibility, last 12 months.">
+            </Card>
+            <Card class="h-full" title="Most applied-for eligibilities" description="Special eligibility, last 12 months.">
                 <RankedBars :items="topEligibilities" color="success" />
-            </ChartCard>
+            </Card>
         </div>
 
         <h2 class="mt-10 mb-3 text-lg font-semibold text-text">Needs attention</h2>
         <div class="grid gap-6 lg:grid-cols-3">
-            <ChartCard title="Waiting to be received" :description="`Forwarded applications ESD has not received. Flagged after ${alertDays.receipt} days.`">
-                <p v-if="attention.awaitingReceipt.length === 0" class="py-6 text-center text-sm text-text-muted">Everything forwarded has been received.</p>
+            <Card class="h-full" title="Waiting to be received" :description="`Forwarded applications ESD has not received. Flagged after ${alertDays.receipt} days.`">
+                <EmptyState v-if="attention.awaitingReceipt.length === 0" compact title="Everything forwarded has been received." />
                 <ul v-else class="divide-y divide-border text-sm">
                     <li v-for="row in attention.awaitingReceipt" :key="row.id" class="flex items-center justify-between gap-3 py-2">
                         <span class="min-w-0">
@@ -143,56 +144,56 @@ const formatWhen = (iso) =>
                         </span>
                         <span
                             class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
-                            :class="row.days >= alertDays.receipt ? 'bg-warning-bg text-warning' : 'bg-surface-muted text-text-muted'"
+                            :class="row.days >= alertDays.receipt ? 'bg-warning-bg text-warning-fg' : 'bg-surface-muted text-text-muted'"
                         >{{ row.days }} {{ row.days === 1 ? 'day' : 'days' }}</span>
                     </li>
                 </ul>
-                <template #footer><Link href="/admin/transactions?status=forwarded" class="font-medium text-primary hover:underline">See all forwarded applications</Link></template>
-            </ChartCard>
+                <template #footer><p class="text-xs text-text-muted"><Link href="/admin/transactions?status=forwarded" class="font-medium text-link hover:underline">See all forwarded applications</Link></p></template>
+            </Card>
 
-            <ChartCard title="Ready to release" description="Completed or approved, for each field office. Select one to build its transmittal.">
+            <Card class="h-full" title="Ready to release" description="Completed or approved, for each field office. Select one to build its transmittal.">
                 <RankedBars :items="backlog" color="warning" empty-text="Nothing is waiting to be released." />
-            </ChartCard>
+            </Card>
 
-            <ChartCard title="Drafts left open" :description="`Transmittals still in draft after ${alertDays.draft} days.`">
-                <p v-if="attention.staleDrafts.length === 0" class="py-6 text-center text-sm text-text-muted">No stale drafts.</p>
+            <Card class="h-full" title="Drafts left open" :description="`Transmittals still in draft after ${alertDays.draft} days.`">
+                <EmptyState v-if="attention.staleDrafts.length === 0" compact title="No stale drafts." />
                 <ul v-else class="divide-y divide-border text-sm">
                     <li v-for="row in attention.staleDrafts" :key="row.id" class="flex items-center justify-between gap-3 py-2">
                         <span class="min-w-0">
-                            <Link :href="`/admin/transmittals/${row.id}`" class="block truncate font-medium text-primary hover:underline">{{ row.number }}</Link>
+                            <Link :href="`/admin/transmittals/${row.id}`" class="block truncate font-medium text-link hover:underline">{{ row.number }}</Link>
                             <span class="text-xs text-text-muted">{{ row.office }}</span>
                         </span>
-                        <span class="shrink-0 rounded-full bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning">{{ row.days }} days</span>
+                        <span class="shrink-0 rounded-full bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning-fg">{{ row.days }} days</span>
                     </li>
                 </ul>
-                <template #footer><Link href="/admin/transmittals" class="font-medium text-primary hover:underline">Open transmittals</Link></template>
-            </ChartCard>
+                <template #footer><p class="text-xs text-text-muted"><Link href="/admin/transmittals" class="font-medium text-link hover:underline">Open transmittals</Link></p></template>
+            </Card>
         </div>
 
         <div class="mt-6 grid gap-6 lg:grid-cols-3">
-            <ChartCard title="How long it takes" description="Average days from filing to completion, for what was completed in the last 90 days." class="lg:col-span-1">
+            <Card class="h-full lg:col-span-1" title="How long it takes" description="Average days from filing to completion, for what was completed in the last 90 days.">
                 <div class="grid grid-cols-2 gap-4">
                     <div class="rounded-xl bg-info-bg p-4">
-                        <p class="text-xs font-semibold tracking-wide text-primary uppercase">Special eligibility</p>
+                        <p class="text-xs font-semibold tracking-wide text-link uppercase">Special eligibility</p>
                         <p class="mt-1 text-3xl font-bold text-text">
                             <AnimatedNumber v-if="turnaround.spels.days !== null" :value="turnaround.spels.days" format="decimal" /><span v-else class="text-text-muted">—</span>
                         </p>
                         <p class="text-xs text-text-muted">days · {{ formatNumber(turnaround.spels.count) }} completed</p>
                     </div>
                     <div class="rounded-xl bg-success-bg p-4">
-                        <p class="text-xs font-semibold tracking-wide text-success uppercase">Certification / authentication</p>
+                        <p class="text-xs font-semibold tracking-wide text-success-fg uppercase">Certification / authentication</p>
                         <p class="mt-1 text-3xl font-bold text-text">
                             <AnimatedNumber v-if="turnaround.issuance.days !== null" :value="turnaround.issuance.days" format="decimal" /><span v-else class="text-text-muted">—</span>
                         </p>
                         <p class="text-xs text-text-muted">days · {{ formatNumber(turnaround.issuance.count) }} completed</p>
                     </div>
                 </div>
-            </ChartCard>
+            </Card>
 
             <div class="lg:col-span-2">
-                <ChartCard title="Recent activity" description="The latest things done in the system.">
-                    <template #actions><Link href="/admin/activity" class="text-sm font-medium text-primary hover:underline">View all</Link></template>
-                    <p v-if="activity.length === 0" class="py-6 text-center text-sm text-text-muted">Nothing has happened yet.</p>
+                <Card class="h-full" title="Recent activity" description="The latest things done in the system.">
+                    <template #actions><Link href="/admin/activity" class="text-sm font-medium text-link hover:underline">View all</Link></template>
+                    <EmptyState v-if="activity.length === 0" compact title="Nothing has happened yet." />
                     <ol v-else class="relative space-y-4 border-l border-border pl-5">
                         <li v-for="(entry, index) in activity" :key="index" class="relative">
                             <span class="absolute top-1.5 -left-[1.62rem] size-2.5 rounded-full border-2 border-surface bg-csc-blue-light" aria-hidden="true" />
@@ -204,7 +205,7 @@ const formatWhen = (iso) =>
                             <p class="text-xs text-text-muted">{{ formatWhen(entry.at) }}</p>
                         </li>
                     </ol>
-                </ChartCard>
+                </Card>
             </div>
         </div>
     </StaffLayout>

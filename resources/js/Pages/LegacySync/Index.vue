@@ -2,12 +2,12 @@
 import { computed, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Table from '@/Components/UI/Table.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import { confirm } from '@/Composables/useDialog';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import { confirm } from '@cscro8/ui/Composables/useDialog.js';
 
 const props = defineProps({
     enabled: { type: Boolean, required: true },
@@ -157,7 +157,7 @@ const stateLabel = { pending: 'Waiting', running: 'Working…', done: 'Done', fa
             <ul class="mb-6 divide-y divide-border rounded-lg border border-border bg-surface" aria-live="polite">
                 <li v-for="entry in progress" :key="entry.key" class="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                     <span>{{ entry.label }}</span>
-                    <span class="flex items-center gap-2" :class="{ 'text-text-muted': entry.state === 'pending', 'text-success': entry.state === 'done', 'text-danger': entry.state === 'failed' }">
+                    <span class="flex items-center gap-2" :class="{ 'text-text-muted': entry.state === 'pending', 'text-success-fg': entry.state === 'done', 'text-danger-fg': entry.state === 'failed' }">
                         <template v-if="entry.state === 'done' && entry.result && entry.key !== 'reference'">
                             {{ n(entry.result.written) }} written · {{ n(entry.result.kept) }} kept<template v-if="entry.result.skipped"> · {{ n(entry.result.skipped) }} skipped</template>
                         </template>

@@ -2,13 +2,14 @@
 import { computed, reactive, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import StaffLayout from '@/Layouts/StaffLayout.vue';
-import PageHeader from '@/Components/UI/PageHeader.vue';
-import Button from '@/Components/UI/Button.vue';
-import Table from '@/Components/UI/Table.vue';
-import Pagination from '@/Components/UI/Pagination.vue';
-import EmptyState from '@/Components/UI/EmptyState.vue';
-import Icon from '@/Components/UI/Icon.vue';
-import Select from '@/Components/Forms/Select.vue';
+import PageHeader from '@cscro8/ui/Components/UI/PageHeader.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Table from '@cscro8/ui/Components/UI/Table.vue';
+import Tabs from '@cscro8/ui/Components/UI/Tabs.vue';
+import Pagination from '@cscro8/ui/Components/UI/Pagination.vue';
+import EmptyState from '@cscro8/ui/Components/UI/EmptyState.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import FilterBar from '@/Components/Forms/FilterBar.vue';
 import FilterField from '@/Components/Forms/FilterField.vue';
 import SearchInput from '@/Components/Forms/SearchInput.vue';
@@ -35,6 +36,8 @@ const directions =
               { key: 'ESD_TO_FO', label: 'To field offices' },
               { key: 'FO_TO_RO', label: 'From field offices' },
           ];
+
+const directionTabs = computed(() => directions.map((direction) => ({ key: direction.key, label: `${direction.label} (${props.counts[direction.key].toLocaleString('en-PH')})` })));
 
 const filters = reactive({
     search: props.filters.search ?? '',
@@ -87,21 +90,7 @@ const formatWhen = (iso) =>
             </template>
         </PageHeader>
 
-        <div class="mb-4 flex gap-1 border-b border-border" role="tablist" aria-label="Direction">
-            <button
-                v-for="direction in directions"
-                :key="direction.key"
-                type="button"
-                role="tab"
-                :aria-selected="props.filters.direction === direction.key"
-                class="-mb-px border-b-2 px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                :class="props.filters.direction === direction.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text'"
-                @click="switchDirection(direction.key)"
-            >
-                {{ direction.label }}
-                <span class="ml-1 rounded-full bg-surface-muted px-2 py-0.5 text-xs">{{ counts[direction.key].toLocaleString('en-PH') }}</span>
-            </button>
-        </div>
+        <Tabs :model-value="props.filters.direction" :tabs="directionTabs" @update:model-value="switchDirection" />
 
         <FilterBar :active="anyFilter" @clear="clearFilters">
             <FilterField label="Search" for-id="search" grow>
@@ -132,7 +121,7 @@ const formatWhen = (iso) =>
             <tbody>
                 <tr v-for="row in transmittals.data" :key="row.id">
                     <td class="font-medium whitespace-nowrap">
-                        <Link :href="`${base}/${row.id}`" class="text-primary hover:underline">{{ row.number }}</Link>
+                        <Link :href="`${base}/${row.id}`" class="text-link hover:underline">{{ row.number }}</Link>
                     </td>
                     <td class="text-sm">{{ row.office?.name ?? row.office?.code }}</td>
                     <td class="text-sm">{{ row.items_count }}</td>

@@ -1,17 +1,28 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import Alert from '@/Components/Feedback/Alert.vue';
-import Button from '@/Components/UI/Button.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
+import Select from '@cscro8/ui/Components/Forms/Select.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
 
 // ETTS has no sign-in form: staff open it from IMIS. Refused sign-ins and
 // sign-outs land here with the reason.
-defineProps({
+const props = defineProps({
     imisUrl: { type: String, default: null },
     // Only sent in local development (ETTS_DEV_SIGN_IN): { offices: [{ id, name }] }.
     devSignIn: { type: Object, default: null },
 });
 
 const dev = useForm({ role: 'admin', office_id: '' });
+const roleOptions = [
+    { value: 'admin', label: 'Administrator' },
+    { value: 'field_office', label: 'Field Office' },
+];
+const officeOptions = computed(() => [
+    { value: '', label: dev.role === 'admin' ? 'No office' : 'Choose an office' },
+    ...(props.devSignIn?.offices ?? []).map((office) => ({ value: office.id, label: office.name })),
+]);
 
 const page = usePage();
 const logo = '/images/csc-logo.png';
@@ -26,7 +37,7 @@ const logo = '/images/csc-logo.png';
                 <div class="mb-6 flex items-center gap-4">
                     <img :src="logo" alt="" class="h-11 w-auto shrink-0 select-none" draggable="false" />
                     <div>
-                        <p class="text-base leading-snug font-semibold text-primary">ETTS</p>
+                        <p class="text-base leading-snug font-semibold text-link">ETTS</p>
                         <p class="text-xs text-text-muted">ESD Transactions Tracking System</p>
                     </div>
                 </div>
@@ -48,15 +59,12 @@ const logo = '/images/csc-logo.png';
                 >
                     <p class="text-sm font-semibold text-text">Local development only</p>
                     <p class="text-xs text-text-muted">Skips IMIS. Not available in production.</p>
-                    <select v-model="dev.role" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-                        <option value="admin">Administrator</option>
-                        <option value="field_office">Field Office</option>
-                    </select>
-                    <select v-model="dev.office_id" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-                        <option value="">{{ dev.role === 'admin' ? 'No office' : 'Choose an office' }}</option>
-                        <option v-for="office in devSignIn.offices" :key="office.id" :value="office.id">{{ office.name }}</option>
-                    </select>
-                    <p v-if="dev.errors.office_id" class="text-xs text-danger">{{ dev.errors.office_id }}</p>
+                    <FormGroup id="dev-role" label="Role">
+                        <Select id="dev-role" v-model="dev.role" :options="roleOptions" />
+                    </FormGroup>
+                    <FormGroup id="dev-office" label="Office" :error="dev.errors.office_id">
+                        <Select id="dev-office" v-model="dev.office_id" :options="officeOptions" :invalid="!!dev.errors.office_id" />
+                    </FormGroup>
                     <Button type="submit" :disabled="dev.processing" class="w-full justify-center">Sign in as dev user</Button>
                 </form>
             </div>

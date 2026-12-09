@@ -1,11 +1,12 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import Button from '@/Components/UI/Button.vue';
-import Modal from '@/Components/Feedback/Modal.vue';
-import Alert from '@/Components/Feedback/Alert.vue';
-import TextInput from '@/Components/Forms/TextInput.vue';
-import FormGroup from '@/Components/Forms/FormGroup.vue';
+import Button from '@cscro8/ui/Components/UI/Button.vue';
+import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
+import Alert from '@cscro8/ui/Components/Feedback/Alert.vue';
+import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
+import FormGroup from '@cscro8/ui/Components/Forms/FormGroup.vue';
+import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
 import TransactionStatusBadge from '@/Components/Transactions/TransactionStatusBadge.vue';
 import { personName } from '@/Utils/text.js';
 
@@ -63,9 +64,6 @@ const submit = () => {
         },
     });
 };
-
-const inputClass =
-    'block w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring';
 </script>
 
 <template>
@@ -76,12 +74,9 @@ const inputClass =
             <Alert v-if="action.kind === 'revert'" tone="warning">Use this only to correct a mistake. The record goes back one step, to {{ action.status }}; the change is kept in its history.</Alert>
 
             <template v-else>
-                <template v-if="action.needs_date">
-                    <TextInput id="row-action-date" v-model="form.date" type="date" :label="action.kind === 'forward' ? 'Date sent' : 'Date'" required :invalid="!!form.errors.date" />
-                    <p v-if="form.errors.date" class="text-sm text-danger">{{ form.errors.date }}</p>
-                </template>
+                <TextInput v-if="action.needs_date" id="row-action-date" v-model="form.date" type="date" :label="action.kind === 'forward' ? 'Date sent' : 'Date'" required :error="form.errors.date" />
                 <FormGroup v-if="action.kind === 'status'" id="row-action-remarks" :label="action.needs_remarks ? 'Reason' : 'Remarks (optional)'" :required="action.needs_remarks" :error="form.errors.remarks">
-                    <textarea id="row-action-remarks" v-model="form.remarks" rows="3" maxlength="1000" :required="action.needs_remarks" :class="inputClass" />
+                    <Textarea id="row-action-remarks" v-model="form.remarks" :rows="3" :maxlength="1000" :required="action.needs_remarks" />
                 </FormGroup>
                 <Alert v-if="action.status === 'Cancelled'" tone="warning">The record stays on file as Cancelled.</Alert>
                 <Alert v-if="action.status === 'Returned'" tone="warning">The application is closed as Returned. The record stays on file.</Alert>

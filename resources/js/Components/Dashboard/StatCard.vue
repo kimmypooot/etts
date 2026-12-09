@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import Icon from '../UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 import AnimatedNumber from '../Charts/AnimatedNumber.vue';
 import Sparkline from '../Charts/Sparkline.vue';
 import DeltaBadge from './DeltaBadge.vue';
@@ -27,11 +27,11 @@ const props = defineProps({
 });
 
 const bubble = {
-    primary: 'bg-csc-blue text-white',
-    info: 'bg-csc-blue-light text-white',
+    primary: 'bg-primary text-white',
+    info: 'bg-info text-white',
     success: 'bg-success text-white',
-    warning: 'bg-[#b97e00] text-white',
-    danger: 'bg-csc-red text-white',
+    warning: 'bg-warning text-white',
+    danger: 'bg-danger text-white',
 };
 
 const color = computed(() => toneColors[props.tone] ?? toneColors.primary);

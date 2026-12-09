@@ -1,5 +1,5 @@
 <script setup>
-import Icon from '../UI/Icon.vue';
+import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 
 defineProps({
     modelValue: { type: String, default: '' },
@@ -18,7 +18,7 @@ defineEmits(['update:modelValue']);
             type="search"
             :value="modelValue"
             :placeholder="placeholder"
-            class="block w-full rounded-md border border-border-strong bg-surface py-2 pr-3 pl-9 text-sm text-text shadow-xs focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            class="block w-full form-control py-2 pr-3 pl-9"
             @input="$emit('update:modelValue', $event.target.value)"
         />
     </div>
