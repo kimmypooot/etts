@@ -224,6 +224,8 @@ const fieldClass =
 .slip-esd .signatory-block { margin-top: 50px; }
 .slip-esd .signatory-name { font-weight: bold; text-transform: uppercase; }
 
+/* Legacy printed this one at the browser's default line height; Tailwind's base sets 1.5. */
+.slip-fo { line-height: normal; }
 .slip-fo .body-text, .slip-fo .closing-text { white-space: pre-line; }
 .slip-fo table { margin-top: 12px; font-size: 10pt; }
 .slip-fo th, .slip-fo td { border: 1px solid #000; padding: 5px 6px; text-align: left; vertical-align: top; }
@@ -236,6 +238,9 @@ const fieldClass =
         size: A4 portrait;
         margin: 20mm;
     }
+
+    /* The shell's page padding would shift the sheet off the 20mm @page margin the legacy print used. */
+    #main-content { padding: 0; }
 
     .slip {
         width: auto;
