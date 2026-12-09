@@ -2,10 +2,13 @@
 
 namespace App\Support;
 
+use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
 use App\Models\Eligibility;
 use App\Models\Office;
 use App\Models\Transaction;
+use App\Services\Transactions\DocumentLogistics;
+use App\Services\Transactions\LookupLists;
 
 /**
  * What the transaction form needs, shared by the ESD screens and the field
@@ -19,12 +22,24 @@ final class TransactionFormPresenter
      * @param  string  $base  URL prefix of the portal's transaction screens.
      * @param  string  $attachmentRoute  Name of the route that shows an attachment.
      * @param  int|null  $lockedOfficeId  When set, the form can only file at this office.
+     * @param  bool  $canPrint  Whether this portal prints (ESD does; field offices do not).
      */
     public function __construct(
         private string $base,
         private string $attachmentRoute,
         private ?int $lockedOfficeId = null,
+        private bool $canPrint = true,
     ) {}
+
+    /**
+     * A record in a final status (completed, released, cancelled, approved,
+     * disapproved, returned) is no longer edited. It opens read-only; to
+     * correct it, ESD reverts it first.
+     */
+    public static function isLocked(Transaction $transaction): bool
+    {
+        return $transaction->transaction_status->isTerminal();
+    }
 
     /**
      * @return array<string, mixed>
@@ -45,9 +60,10 @@ final class TransactionFormPresenter
     }
 
     /**
+     * @param  bool|null  $readOnly  Force the record read-only (a view, not an edit); null means read-only only when it is locked.
      * @return array<string, mixed>
      */
-    public function edit(Transaction $transaction): array
+    public function edit(Transaction $transaction, ?bool $readOnly = null): array
     {
         $transaction->loadMissing('issuanceRequest');
         $issuance = $transaction->issuanceRequest;
@@ -55,6 +71,14 @@ final class TransactionFormPresenter
         return [
             'mode' => 'edit',
             'base' => $this->base,
+            'readOnly' => $isReadOnly = $readOnly ?? self::isLocked($transaction),
+            'viewOnly' => $readOnly === true,
+            // Receiving a SPELS application: the client pays before it can proceed, so Payment comes first.
+            'paymentFirst' => ! $isReadOnly
+                && $transaction->transaction_type->isSpels()
+                && in_array($transaction->transaction_status, [TransactionStatus::Submitted, TransactionStatus::Forwarded], true),
+            'logistics' => $transaction->transaction_type->isSpels() ? DocumentLogistics::for($transaction) : null,
+            'canPrint' => $this->canPrint,
             'officeLocked' => $this->lockedOfficeId !== null,
             'id' => $transaction->id,
             'status' => $transaction->transaction_status->value,
@@ -79,14 +103,14 @@ final class TransactionFormPresenter
                 $issuance->attachment_1 ? ['slot' => 1, 'url' => route($this->attachmentRoute, [$transaction->id, 1]), 'type' => pathinfo($issuance->attachment_1, PATHINFO_EXTENSION)] : null,
                 $issuance->attachment_2 ? ['slot' => 2, 'url' => route($this->attachmentRoute, [$transaction->id, 2]), 'type' => pathinfo($issuance->attachment_2, PATHINFO_EXTENSION)] : null,
             ])) : [],
-            'options' => $this->options(),
+            'options' => $this->options($transaction->elig_code, $issuance?->eligibility, $issuance?->place_of_exam_issuance),
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function options(): array
+    private function options(?string $eligCode = null, ?string $eligibility = null, ?string $place = null): array
     {
         return [
             'types' => array_map(fn (TransactionType $type) => ['value' => $type->value, 'label' => $type->value], TransactionType::cases()),
@@ -94,7 +118,11 @@ final class TransactionFormPresenter
                 ->when($this->lockedOfficeId, fn ($query, $id) => $query->whereKey($id))
                 ->orderBy('name')->get(['id', 'code', 'name'])
                 ->map(fn (Office $office) => ['value' => $office->id, 'label' => "{$office->code} — {$office->name}"])->all(),
-            'eligibilities' => Eligibility::orderBy('code')->get(['code', 'name'])->map(fn (Eligibility $eligibility) => ['value' => $eligibility->code, 'label' => "{$eligibility->code} — {$eligibility->name}"])->all(),
+            // Special eligibility: special grants only (and the record's own code).
+            'eligibilities' => LookupLists::spelsEligibilities($eligCode)->map(fn (Eligibility $eligibility) => ['value' => $eligibility->code, 'label' => "{$eligibility->code} — {$eligibility->name}"])->all(),
+            // Certification and authentication: every title, and the places switched on.
+            'issuanceEligibilities' => LookupLists::asOptions(LookupLists::issuanceEligibilities($eligibility)),
+            'examCenters' => LookupLists::asOptions(LookupLists::examCenters($place)),
             'purposes' => config('etts.purposes'),
             'prices' => config('etts.prices'),
             'maxKb' => config('etts.attachments.max_kb'),

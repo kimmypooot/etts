@@ -6,6 +6,7 @@ use App\Enums\TransactionStatus;
 use App\Enums\UserRole;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Transactions\TransactionWorkflow;
 
 /**
  * The ESD transaction screens are for ESD administrators. A field office user
@@ -24,7 +25,7 @@ class TransactionPolicy
         return $user->isAdmin() || ($user->office_id !== null && $user->office_id === $transaction->office_id);
     }
 
-    /** Forward, receive, change status, batch and revert. */
+    /** Forward, receive, change status, batch and revert (ESD). */
     public function process(User $user, ?Transaction $transaction = null): bool
     {
         return $user->isAdmin();
@@ -48,11 +49,16 @@ class TransactionPolicy
         return $this->office($user);
     }
 
+    /** View Details of an own-office record, whatever its status. */
+    public function viewAsOffice(User $user, Transaction $transaction): bool
+    {
+        return $this->office($user) && $transaction->office_id === $user->office_id;
+    }
+
     /**
-     * Edit, delete or forward an own-office record. Allowed while it is still
-     * with the office: a SPELS application that is submitted or returned, or a
-     * certification or authentication that has been received but not yet
-     * completed.
+     * Edit, delete or forward an own-office record. Allowed only while it is
+     * still with the office, that is while it is submitted. Once received,
+     * forwarded or closed (returned included), the office only views it.
      */
     public function workAsOffice(User $user, Transaction $transaction): bool
     {
@@ -61,11 +67,54 @@ class TransactionPolicy
             && self::stillWithOffice($transaction);
     }
 
+    /**
+     * Cancel an own-office certification or authentication. Narrower than
+     * workAsOffice: only while it is still submitted (unpaid). Once received,
+     * cancelling is ESD's call. SPELS has no Cancelled status; the office
+     * deletes those instead.
+     */
+    public function cancelAsOffice(User $user, Transaction $transaction): bool
+    {
+        return $this->office($user)
+            && $transaction->office_id === $user->office_id
+            && $transaction->transaction_type->isIssuance()
+            && $transaction->transaction_status === TransactionStatus::Submitted;
+    }
+
+    /**
+     * Receive a SPELS application on its form (take the payment, correct the
+     * details) while it is still submitted. A certification or authentication
+     * is received on the processing page instead ({@see receiveAsOffice()}).
+     */
+    public function editAsOffice(User $user, Transaction $transaction): bool
+    {
+        return $this->workAsOffice($user, $transaction) && $transaction->transaction_type->isSpels();
+    }
+
+    /**
+     * Receive a certification or authentication: the processing page, where
+     * the office adds the attachments (and nothing else) while it is submitted.
+     */
+    public function receiveAsOffice(User $user, Transaction $transaction): bool
+    {
+        return $this->workAsOffice($user, $transaction) && $transaction->transaction_type->isIssuance();
+    }
+
+    /**
+     * Return (withdraw) an own-office SPELS application that is submitted and
+     * not yet paid. SPELS has no Cancelled status; Returned is its equivalent.
+     * A paid one is forwarded instead.
+     */
+    public function returnAsOffice(User $user, Transaction $transaction): bool
+    {
+        return $this->workAsOffice($user, $transaction)
+            && $transaction->transaction_type->isSpels()
+            && ! TransactionWorkflow::isPaid($transaction);
+    }
+
     public static function stillWithOffice(Transaction $transaction): bool
     {
-        return $transaction->transaction_type->isSpels()
-            ? in_array($transaction->transaction_status, [TransactionStatus::Submitted, TransactionStatus::Returned], true)
-            : $transaction->transaction_status === TransactionStatus::Received;
+        return $transaction->transaction_status === TransactionStatus::Submitted;
     }
 
     // ─── ESD ──────────────────────────────────────────────────────────────

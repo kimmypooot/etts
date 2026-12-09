@@ -12,10 +12,12 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Transactions\AttachmentStore;
 use App\Services\Transactions\BoardFilters;
+use App\Services\Transactions\TransactionActions;
 use App\Services\Transactions\TransactionArchiver;
 use App\Services\Transactions\TransactionRecorder;
 use App\Services\Transactions\TransactionWorkflow;
 use App\Services\Transactions\WorkflowException;
+use App\Support\ProcessPage;
 use App\Support\TransactionFormPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,11 +42,12 @@ class TransactionController extends Controller
         private TransactionRecorder $recorder,
         private TransactionWorkflow $workflow,
         private TransactionArchiver $archiver,
+        private TransactionActions $actions,
     ) {}
 
     private function presenter(User $user): TransactionFormPresenter
     {
-        return new TransactionFormPresenter('/fo/transactions', 'fo.attachments.show', $user->office_id);
+        return new TransactionFormPresenter('/fo/transactions', 'fo.attachments.show', $user->office_id, canPrint: false);
     }
 
     public function index(Request $request): Response
@@ -67,8 +70,10 @@ class TransactionController extends Controller
                 'date_received_ro' => $transaction->date_received_ro?->toDateString(),
                 'date_completed' => $transaction->date_completed?->toDateString(),
                 'remarks' => $transaction->remarks,
+                // Delete (from the history window) while the record is still with the office.
                 'can_work' => $user->can('workAsOffice', $transaction),
-                'can_forward' => $user->can('workAsOffice', $transaction) && $transaction->transaction_type->isSpels(),
+                // The row's buttons, by type, status and payment (TransactionActions).
+                'actions' => $this->actions->for($transaction, $user),
             ]);
 
         return Inertia::render('Fo/Transactions/Index', [
@@ -115,6 +120,69 @@ class TransactionController extends Controller
         return redirect()->route('fo.transactions.index')->with('status', "Transaction #{$transaction->id} created.");
     }
 
+    /**
+     * View Details: a record the office can no longer change, read-only. A SPELS
+     * application opens on its form; a certification or authentication on the
+     * processing page's steps 1 to 4, without printing or status moves.
+     */
+    public function show(Request $request, Transaction $transaction): Response
+    {
+        $presenter = $this->presenter($request->user());
+
+        if ($transaction->transaction_type->isIssuance()) {
+            $step = $request->query('step');
+
+            return Inertia::render('Transactions/Process', ProcessPage::props($transaction, $presenter, $step === null ? null : (int) $step, mode: 'view'));
+        }
+
+        return Inertia::render('Transactions/Form', $presenter->edit($transaction, readOnly: true));
+    }
+
+    /**
+     * Receive a certification or authentication: the processing page, with
+     * only the attachments open. No printing; ESD processes the rest.
+     */
+    public function process(Request $request, Transaction $transaction): Response
+    {
+        $step = $request->query('step');
+
+        return Inertia::render('Transactions/Process', ProcessPage::props($transaction, $this->presenter($request->user()), $step === null ? null : (int) $step, mode: 'attachments'));
+    }
+
+    /**
+     * Saves the attachments of a certification or authentication being received.
+     */
+    public function saveAttachments(Request $request, Transaction $transaction): RedirectResponse
+    {
+        $rules = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.config('etts.attachments.max_kb')];
+        $request->validate(['attachment_1' => $rules, 'attachment_2' => $rules]);
+
+        try {
+            $this->recorder->replaceAttachments($transaction, $request->user(), $request->file('attachment_1'), $request->file('attachment_2'));
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('fo.transactions.process', [$transaction, 'step' => 4])->with('status', 'Attachments saved.');
+    }
+
+    /**
+     * Returns (withdraws) an unpaid SPELS application, with a reason. The
+     * policy limits this to the office's own submitted, unpaid applications.
+     */
+    public function returnApplication(Request $request, Transaction $transaction): RedirectResponse
+    {
+        $data = $request->validate(['remarks' => ['required', 'string', 'max:1000']]);
+
+        try {
+            $this->workflow->changeStatus($transaction, TransactionStatus::Returned, $request->user(), null, $data['remarks']);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', "Application #{$transaction->id} returned.");
+    }
+
     public function edit(Request $request, Transaction $transaction): Response
     {
         return Inertia::render('Transactions/Form', $this->presenter($request->user())->edit($transaction));
@@ -154,6 +222,23 @@ class TransactionController extends Controller
         }
 
         return back()->with('status', 'Forwarded to the Regional Office.');
+    }
+
+    /**
+     * Withdraws one of the office's own filings while it is still submitted.
+     * The policy limits this to Submitted; the workflow requires the reason.
+     */
+    public function cancel(Request $request, Transaction $transaction): RedirectResponse
+    {
+        $data = $request->validate(['remarks' => ['required', 'string', 'max:1000']]);
+
+        try {
+            $this->workflow->changeStatus($transaction, TransactionStatus::Cancelled, $request->user(), null, $data['remarks']);
+        } catch (WorkflowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', "Transaction #{$transaction->id} cancelled.");
     }
 
     /**

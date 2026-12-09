@@ -31,9 +31,10 @@ class TransactionWorkflowTest extends TestCase
         $this->workflow = app(TransactionWorkflow::class);
     }
 
+    /** A paid application (it has an OR number) unless `$extra` says otherwise. */
     private function spels(TransactionStatus $status, int $office = 2, array $extra = []): Transaction
     {
-        return Transaction::factory()->create(['transaction_status' => $status, 'office_id' => $office, ...$extra]);
+        return Transaction::factory()->create(['transaction_status' => $status, 'office_id' => $office, 'official_receipt' => 'OR-0001', ...$extra]);
     }
 
     private function cert(TransactionStatus $status, array $extra = []): Transaction
@@ -52,6 +53,88 @@ class TransactionWorkflowTest extends TestCase
         $this->assertSame(TransactionStatus::Forwarded, $record->fresh()->transaction_status);
         $this->assertSame('2026-05-01', $record->fresh()->date_sent_to_ro->toDateString());
         $this->assertSame(1, AuditLog::where('action', 'transaction.status_changed')->where('subject_id', $record->id)->count());
+    }
+
+    public function test_an_application_without_an_or_number_is_not_forwarded(): void
+    {
+        foreach ([null, '', '   '] as $receipt) {
+            $record = $this->spels(TransactionStatus::Submitted, extra: ['official_receipt' => $receipt])->load('office');
+
+            $this->assertFalse($this->workflow->canForward($record));
+
+            try {
+                $this->workflow->forward($record, '2026-05-01', $this->admin);
+                $this->fail('An unpaid application was forwarded.');
+            } catch (WorkflowException $e) {
+                $this->assertStringContainsString('OR number', $e->getMessage());
+            }
+
+            $this->assertSame(TransactionStatus::Submitted, $record->fresh()->transaction_status);
+            $this->assertNull($record->fresh()->date_sent_to_ro);
+        }
+    }
+
+    public function test_a_paid_application_can_be_forwarded(): void
+    {
+        $record = $this->spels(TransactionStatus::Submitted, extra: ['official_receipt' => 'OR-1'])->load('office');
+
+        $this->assertTrue($this->workflow->canForward($record));
+    }
+
+    public function test_an_application_is_received_only_once_it_is_paid(): void
+    {
+        foreach ([$this->spels(TransactionStatus::Forwarded, extra: ['official_receipt' => null]), $this->spels(TransactionStatus::Submitted, 1, ['official_receipt' => null])] as $record) {
+            $this->assertTrue($this->workflow->awaitsReceipt($record->load('office')));
+            $this->assertFalse($this->workflow->canReceive($record));
+
+            try {
+                $this->workflow->receive($record, '2026-05-01', $this->admin);
+                $this->fail('An unpaid application was received.');
+            } catch (WorkflowException $e) {
+                $this->assertStringContainsString('OR number', $e->getMessage());
+            }
+
+            $this->assertNotSame(TransactionStatus::Received, $record->fresh()->transaction_status);
+        }
+    }
+
+    public function test_a_spels_application_can_be_returned_before_it_is_received(): void
+    {
+        foreach ([TransactionStatus::Submitted, TransactionStatus::Forwarded, TransactionStatus::Received] as $status) {
+            $record = $this->spels($status);
+
+            $this->workflow->changeStatus($record, TransactionStatus::Returned, $this->admin, '2026-05-01', 'Incomplete requirements');
+
+            $this->assertSame(TransactionStatus::Returned, $record->fresh()->transaction_status, $status->value);
+        }
+
+        $this->expectException(WorkflowException::class);
+        $this->workflow->changeStatus($this->spels(TransactionStatus::Approved), TransactionStatus::Returned, $this->admin, null, 'Too late');
+    }
+
+    public function test_a_spels_application_cannot_be_approved_before_it_is_received(): void
+    {
+        $this->expectException(WorkflowException::class);
+        $this->workflow->changeStatus($this->spels(TransactionStatus::Forwarded), TransactionStatus::Approved, $this->admin);
+    }
+
+    public function test_revert_goes_one_step_back_for_a_certification(): void
+    {
+        $this->assertSame(TransactionStatus::Completed, TransactionWorkflow::previousStatus($this->cert(TransactionStatus::Released)));
+        $this->assertSame(TransactionStatus::Received, TransactionWorkflow::previousStatus($this->cert(TransactionStatus::Completed)));
+        $this->assertNull(TransactionWorkflow::previousStatus($this->cert(TransactionStatus::Received)));
+        $this->assertNull(TransactionWorkflow::previousStatus($this->spels(TransactionStatus::Approved)));
+    }
+
+    public function test_an_esd_filed_spels_record_is_not_forwarded(): void
+    {
+        $record = $this->spels(TransactionStatus::Submitted, 1)->load('office');
+
+        $this->assertFalse($this->workflow->canForward($record));
+        $this->assertTrue($this->workflow->canReceive($record));
+
+        $this->expectException(WorkflowException::class);
+        $this->workflow->forward($record, '2026-05-01', $this->admin);
     }
 
     public function test_only_a_submitted_spels_record_can_be_forwarded(): void
@@ -119,6 +202,74 @@ class TransactionWorkflowTest extends TestCase
     {
         $this->expectException(WorkflowException::class);
         $this->workflow->changeStatus($this->cert(TransactionStatus::Completed), TransactionStatus::Cancelled, $this->admin, remarks: 'Changed mind');
+    }
+
+    public function test_a_certification_can_be_cancelled_while_submitted_or_received(): void
+    {
+        foreach ([TransactionStatus::Submitted, TransactionStatus::Received] as $from) {
+            $record = $this->cert($from);
+            $this->workflow->changeStatus($record, TransactionStatus::Cancelled, $this->admin, remarks: 'Applicant withdrew');
+            $this->assertSame(TransactionStatus::Cancelled, $record->fresh()->transaction_status);
+        }
+    }
+
+    public function test_a_completed_released_or_cancelled_certification_cannot_be_cancelled(): void
+    {
+        foreach ([TransactionStatus::Completed, TransactionStatus::Released, TransactionStatus::Cancelled] as $from) {
+            try {
+                $this->workflow->changeStatus($this->cert($from), TransactionStatus::Cancelled, $this->admin, remarks: 'Too late');
+                $this->fail("A {$from->value} certification was cancelled.");
+            } catch (WorkflowException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_an_unpaid_certification_cannot_be_received(): void
+    {
+        $this->expectException(WorkflowException::class);
+        $this->workflow->receive($this->cert(TransactionStatus::Submitted), '2026-05-01', $this->admin);
+    }
+
+    public function test_a_paid_submitted_certification_can_be_received(): void
+    {
+        $record = $this->cert(TransactionStatus::Submitted, ['official_receipt' => 'OR-1', 'office_id' => 2]);
+
+        $this->workflow->receive($record, '2026-05-01', $this->admin);
+
+        $this->assertSame(TransactionStatus::Received, $record->fresh()->transaction_status);
+    }
+
+    public function test_marking_received_makes_the_esd_user_the_action_officer(): void
+    {
+        $record = $this->spels(TransactionStatus::Forwarded);
+
+        $this->workflow->receive($record, '2026-05-01', $this->admin);
+
+        $this->assertSame('esd.officer', $record->fresh()->action_officer);
+    }
+
+    public function test_a_field_office_user_never_becomes_the_action_officer(): void
+    {
+        $fo = User::factory()->create(['username' => 'samar.staff', 'office_id' => 2]);
+        $paid = $this->cert(TransactionStatus::Submitted, ['official_receipt' => 'OR-1', 'office_id' => 2]);
+        $unpaid = $this->cert(TransactionStatus::Submitted, ['office_id' => 2]);
+
+        $this->workflow->receive($paid, '2026-05-01', $fo);
+        $this->workflow->changeStatus($unpaid, TransactionStatus::Cancelled, $fo, remarks: 'Applicant withdrew.');
+
+        $this->assertNull($paid->fresh()->action_officer);
+        $this->assertNull($unpaid->fresh()->action_officer);
+    }
+
+    public function test_a_certification_can_be_reverted_to_submitted_but_not_forwarded(): void
+    {
+        $record = $this->cert(TransactionStatus::Received);
+        $this->workflow->revert($record, TransactionStatus::Submitted, $this->admin);
+        $this->assertSame(TransactionStatus::Submitted, $record->fresh()->transaction_status);
+
+        $this->expectException(WorkflowException::class);
+        $this->workflow->revert($this->cert(TransactionStatus::Received), TransactionStatus::Forwarded, $this->admin);
     }
 
     public function test_a_reason_is_required_to_cancel_disapprove_or_return(): void
@@ -271,20 +422,5 @@ class TransactionWorkflowTest extends TestCase
     {
         $this->expectException(WorkflowException::class);
         $this->workflow->revert($this->spels(TransactionStatus::Received), TransactionStatus::Received, $this->admin);
-    }
-
-    // ─── what the screen offers ───────────────────────────────────────────
-
-    public function test_the_offered_actions_follow_the_flow(): void
-    {
-        $labels = fn (Transaction $t) => array_column($this->workflow->availableActions($t->load('office')), 'label');
-
-        $this->assertSame(['Forward to RO'], $labels($this->spels(TransactionStatus::Submitted)));
-        $this->assertSame(['Mark received'], $labels($this->spels(TransactionStatus::Forwarded)));
-        $this->assertSame(['Approve', 'Disapprove', 'Return to applicant'], $labels($this->spels(TransactionStatus::Received)));
-        $this->assertSame(['Mark completed', 'Cancel transaction'], $labels($this->cert(TransactionStatus::Received)));
-        $this->assertSame(['Mark released'], $labels($this->cert(TransactionStatus::Completed)));
-        $this->assertSame([], $labels($this->cert(TransactionStatus::Released)));
-        $this->assertSame(['Mark approved and released'], $labels($this->spels(TransactionStatus::Approved)));
     }
 }

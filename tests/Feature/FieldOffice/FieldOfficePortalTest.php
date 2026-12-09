@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\FieldOffice;
 
+use App\Enums\AcquisitionCategory;
+use App\Enums\DeletionReason;
 use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
 use App\Enums\TransmittalDirection;
@@ -12,9 +14,9 @@ use App\Models\Office;
 use App\Models\Transaction;
 use App\Models\Transmittal;
 use App\Models\User;
-use App\Services\Transactions\TransactionWorkflow;
 use App\Services\Transmittals\TransmittalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -38,16 +40,19 @@ class FieldOfficePortalTest extends TestCase
         Office::create(['id' => 1, 'name' => 'Examination Services Division', 'code' => 'ESD']);
         Office::create(['id' => 2, 'name' => 'CSC Field Office - Samar', 'code' => 'FO-SAMAR']);
         Office::create(['id' => 3, 'name' => 'CSC Field Office - Biliran', 'code' => 'FO-BILIRAN']);
-        Eligibility::create(['code' => 'HGE', 'name' => 'Honor Graduate']);
+        Eligibility::create(['code' => 'HGE', 'name' => 'Honor Graduate', 'acquisition_category' => AcquisitionCategory::SpecialGrant]);
 
         $this->samar = User::factory()->create(['username' => 'samar.staff', 'name' => 'Samar Staff', 'office_id' => 2]);
         $this->biliran = User::factory()->create(['office_id' => 3]);
         $this->admin = User::factory()->admin()->create();
     }
 
+    /** A SPELS application is paid (it has an OR number) unless `$extra` says otherwise. */
     private function record(TransactionStatus $status = TransactionStatus::Submitted, int $office = 2, array $extra = []): Transaction
     {
-        return Transaction::factory()->create(['transaction_status' => $status, 'office_id' => $office, ...$extra]);
+        $spels = ($extra['transaction_type'] ?? TransactionType::Spels) === TransactionType::Spels;
+
+        return Transaction::factory()->create(['transaction_status' => $status, 'office_id' => $office, 'official_receipt' => $spels ? 'OR-0001' : null, ...$extra]);
     }
 
     /**
@@ -192,12 +197,17 @@ class FieldOfficePortalTest extends TestCase
         // A returned application sits on the History board, the rest on Active.
         $rows = collect([...$this->props('/fo/transactions')['transactions']['data'], ...$this->props('/fo/transactions?board=history')['transactions']['data']])->keyBy('id');
 
-        $this->assertTrue($rows[$submitted->id]['can_work'] && $rows[$submitted->id]['can_forward']);
-        $this->assertTrue($rows[$returned->id]['can_work'] && $rows[$returned->id]['can_forward']);
-        $this->assertFalse($rows[$forwarded->id]['can_work']);
-        $this->assertTrue($rows[$cert->id]['can_work']);
-        $this->assertFalse($rows[$cert->id]['can_forward'], 'Only SPELS applications are forwarded.');
-        $this->assertFalse($rows[$completedCert->id]['can_work']);
+        $keys = fn (Transaction $record) => array_column($rows[$record->id]['actions'], 'key');
+
+        $this->assertTrue($rows[$submitted->id]['can_work']);
+        $this->assertSame(['forward', 'history'], $keys($submitted));
+
+        // Everything past Submitted is out of the office's hands: View Details only.
+        foreach ([$returned, $forwarded, $cert, $completedCert] as $record) {
+            $this->assertFalse($rows[$record->id]['can_work'], "#{$record->id} {$record->transaction_status->value}");
+            $this->assertSame(['view', 'history'], $keys($record));
+            $this->assertSame("/fo/transactions/{$record->id}", $rows[$record->id]['actions'][0]['href']);
+        }
     }
 
     // ─── Filing and editing ───────────────────────────────────────────────
@@ -212,16 +222,25 @@ class FieldOfficePortalTest extends TestCase
         $this->assertSame(TransactionStatus::Submitted, $record->transaction_status);
     }
 
-    public function test_filing_a_certification_receives_it_at_once(): void
+    public function test_a_certification_filed_unpaid_starts_submitted_and_is_received_at_esd(): void
     {
-        $this->actingAs($this->samar)->post('/fo/transactions', [
+        $input = [
             'transaction_type' => 'Certification', 'office_id' => 2, 'lname' => 'Lim', 'fname' => 'Ben',
             'transaction_date' => '2026-05-04', 'coe_copies' => 1, 'auth_copies' => 0,
-        ])->assertSessionHasNoErrors();
+        ];
+
+        $this->actingAs($this->samar)->post('/fo/transactions', $input)->assertSessionHasNoErrors();
 
         $record = Transaction::sole();
-        $this->assertSame(TransactionStatus::Received, $record->transaction_status);
+        $this->assertSame(TransactionStatus::Submitted, $record->transaction_status);
         $this->assertSame(100, $record->amount);
+
+        // The office receives the client's documents (attachments only); the
+        // rest, the OR number included, is processed at ESD.
+        $this->actingAs($this->samar)->get("/fo/transactions/{$record->id}/edit")->assertForbidden();
+        $this->actingAs($this->samar)->put("/fo/transactions/{$record->id}", [...$input, 'official_receipt' => 'OR-55'])->assertForbidden();
+
+        $this->assertSame(TransactionStatus::Submitted, $record->fresh()->transaction_status);
     }
 
     public function test_the_duplicate_rule_applies_to_the_office_too(): void
@@ -281,17 +300,78 @@ class FieldOfficePortalTest extends TestCase
 
     // ─── Forwarding ───────────────────────────────────────────────────────
 
-    public function test_a_submitted_or_returned_application_can_be_forwarded(): void
+    public function test_a_submitted_application_can_be_forwarded(): void
     {
         $submitted = $this->record(TransactionStatus::Submitted);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$submitted->id}/forward", ['date' => '2026-05-04'])->assertSessionHas('status');
+
+        $this->assertSame(TransactionStatus::Forwarded, $submitted->fresh()->transaction_status);
+        $this->assertSame('2026-05-04', $submitted->fresh()->date_sent_to_ro->toDateString());
+    }
+
+    public function test_a_returned_application_is_closed_for_the_office(): void
+    {
         $returned = $this->record(TransactionStatus::Returned);
 
-        foreach ([$submitted, $returned] as $record) {
-            $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/forward", ['date' => '2026-05-04'])->assertSessionHas('status');
+        $this->actingAs($this->samar)->post("/fo/transactions/{$returned->id}/forward", ['date' => '2026-05-04'])->assertForbidden();
+        $this->actingAs($this->samar)->get("/fo/transactions/{$returned->id}/edit")->assertForbidden();
+        $this->actingAs($this->samar)->put("/fo/transactions/{$returned->id}", $this->spelsInput())->assertForbidden();
+        $this->actingAs($this->samar)->post('/fo/transactions/delete', ['ids' => [$returned->id], 'reason' => DeletionReason::cases()[0]->value, 'note' => str_repeat('x', DeletionReason::NOTE_MIN)])->assertSessionHas('error');
 
-            $this->assertSame(TransactionStatus::Forwarded, $record->fresh()->transaction_status);
-            $this->assertSame('2026-05-04', $record->fresh()->date_sent_to_ro->toDateString());
-        }
+        $this->assertSame(TransactionStatus::Returned, $returned->fresh()->transaction_status);
+        $this->assertTrue(Transaction::whereKey($returned->id)->exists());
+    }
+
+    // ─── View Details ─────────────────────────────────────────────────────
+
+    public function test_view_details_opens_a_spels_application_read_only_without_printing(): void
+    {
+        $approved = $this->record(TransactionStatus::Approved, 2, ['lname' => 'Cruz']);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$approved->id}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Transactions/Form')
+                ->where('id', $approved->id)
+                ->where('record.lname', 'Cruz')
+                ->where('readOnly', true)
+                ->where('viewOnly', true)
+                ->where('canPrint', false)
+                ->where('base', '/fo/transactions'));
+    }
+
+    public function test_view_details_opens_a_certification_on_the_processing_steps_read_only(): void
+    {
+        $completed = $this->record(TransactionStatus::Completed, 2, ['transaction_type' => TransactionType::Certification, 'official_receipt' => 'OR-1']);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$completed->id}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Transactions/Process')
+                ->where('locked', true)
+                ->where('mode', 'view')
+                ->where('step', 1)
+                ->where('finish', null)
+                ->where('vcasUrl', null)
+                ->where('base', '/fo/transactions')
+                ->has('steps', 4));
+    }
+
+    public function test_view_details_is_for_the_offices_own_records_only(): void
+    {
+        $theirs = $this->record(TransactionStatus::Approved, 3);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$theirs->id}")->assertNotFound();
+        $this->actingAs($this->admin)->get("/fo/transactions/{$theirs->id}")->assertForbidden();
+    }
+
+    public function test_a_received_certification_is_closed_for_the_office(): void
+    {
+        $received = $this->record(TransactionStatus::Received, 2, ['transaction_type' => TransactionType::Certification, 'official_receipt' => 'OR-1']);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$received->id}/edit")->assertForbidden();
+        $this->actingAs($this->samar)->post('/fo/transactions/delete', ['ids' => [$received->id], 'reason' => DeletionReason::cases()[0]->value, 'note' => str_repeat('x', DeletionReason::NOTE_MIN)])->assertSessionHas('error');
+
+        $this->assertTrue(Transaction::whereKey($received->id)->exists());
     }
 
     public function test_forwarding_needs_a_date_and_a_record_still_with_the_office(): void
@@ -304,16 +384,146 @@ class FieldOfficePortalTest extends TestCase
         $this->assertSame(TransactionStatus::Submitted, $submitted->fresh()->transaction_status);
     }
 
-    public function test_the_workflow_offers_the_office_only_forwarding(): void
+    public function test_the_office_cannot_forward_an_application_without_an_or_number(): void
     {
-        $workflow = app(TransactionWorkflow::class);
-        $labels = fn (Transaction $t, User $as) => array_column($workflow->availableActions($t->load('office'), $as), 'label');
+        $unpaid = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => null]);
 
-        $this->assertSame(['Forward to RO'], $labels($this->record(TransactionStatus::Submitted), $this->samar));
-        $this->assertSame(['Forward to RO'], $labels($this->record(TransactionStatus::Returned), $this->samar));
-        $this->assertSame([], $labels($this->record(TransactionStatus::Received), $this->samar));
-        $this->assertSame([], $labels($this->record(TransactionStatus::Returned), $this->admin));
-        $this->assertSame(['Approve', 'Disapprove', 'Return to applicant'], $labels($this->record(TransactionStatus::Received), $this->admin));
+        $this->actingAs($this->samar)->post("/fo/transactions/{$unpaid->id}/forward", ['date' => '2026-05-04'])->assertSessionHas('error');
+
+        $this->assertSame(TransactionStatus::Submitted, $unpaid->fresh()->transaction_status);
+        $this->assertNull($unpaid->fresh()->date_sent_to_ro);
+    }
+
+    public function test_the_board_offers_forwarding_only_once_the_application_is_paid(): void
+    {
+        $unpaid = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => null]);
+        $paid = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => 'OR-1']);
+
+        $this->actingAs($this->samar)->get('/fo/transactions')->assertInertia(function (Assert $page) use ($unpaid, $paid) {
+            $rows = collect($page->toArray()['props']['transactions']['data'])->keyBy('id');
+
+            // Unpaid: Receive (take the payment) or Return. Paid: Forward to RO.
+            $this->assertSame(['receive', 'return', 'history'], array_column($rows[$unpaid->id]['actions'], 'key'));
+            $this->assertSame(['forward', 'history'], array_column($rows[$paid->id]['actions'], 'key'));
+            $this->assertTrue($rows[$unpaid->id]['can_work']);
+        });
+    }
+
+    // ─── Cancelling ───────────────────────────────────────────────────────
+
+    // ─── Receiving ────────────────────────────────────────────────────────
+
+    public function test_receiving_a_certification_opens_the_processing_page_on_the_files(): void
+    {
+        $record = $this->record(TransactionStatus::Submitted, 2, ['transaction_type' => TransactionType::Certification]);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$record->id}/process")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Transactions/Process')
+                ->where('mode', 'attachments')
+                ->where('locked', true)
+                ->where('step', 4)
+                ->where('finish', null)
+                ->where('vcasUrl', null)
+                ->where('base', '/fo/transactions')
+                ->has('steps', 4));
+    }
+
+    public function test_receiving_a_certification_saves_the_attachments_and_nothing_else(): void
+    {
+        $record = $this->record(TransactionStatus::Submitted, 2, ['transaction_type' => TransactionType::Certification, 'lname' => 'Keep']);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/process/4", [
+            'attachment_1' => UploadedFile::fake()->create('id.pdf', 50, 'application/pdf'),
+            'lname' => 'Changed',
+            'official_receipt' => 'OR-99',
+        ])->assertRedirect("/fo/transactions/{$record->id}/process?step=4")->assertSessionHas('status');
+
+        $fresh = $record->fresh();
+        $this->assertSame('Keep', $fresh->lname);
+        $this->assertNull($fresh->official_receipt);
+        $this->assertSame(TransactionStatus::Submitted, $fresh->transaction_status);
+        $stored = IssuanceRequest::where('transaction_id', $record->id)->value('attachment_1');
+        $this->assertNotNull($stored);
+        Storage::disk('attachments')->assertExists($stored);
+        $this->assertSame(1, AuditLog::where('subject_id', $record->id)->where('action', 'transaction.updated')->count());
+    }
+
+    public function test_only_a_submitted_certification_of_the_office_is_received_there(): void
+    {
+        $received = $this->record(TransactionStatus::Received, 2, ['transaction_type' => TransactionType::Certification, 'official_receipt' => 'OR-1']);
+        $spels = $this->record(TransactionStatus::Submitted);
+        $theirs = $this->record(TransactionStatus::Submitted, 3, ['transaction_type' => TransactionType::Certification]);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$received->id}/process")->assertForbidden();
+        $this->actingAs($this->samar)->get("/fo/transactions/{$spels->id}/process")->assertForbidden();
+        $this->actingAs($this->samar)->get("/fo/transactions/{$theirs->id}/process")->assertNotFound();
+        $this->actingAs($this->samar)->post("/fo/transactions/{$received->id}/process/4", ['attachment_1' => UploadedFile::fake()->create('id.pdf', 50, 'application/pdf')])->assertForbidden();
+    }
+
+    public function test_receiving_a_spels_application_puts_payment_first_with_its_logistics(): void
+    {
+        $record = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => null]);
+
+        $this->actingAs($this->samar)->get("/fo/transactions/{$record->id}/edit")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('paymentFirst', true)
+                ->missing('receiveOnSave')
+                ->where('logistics.1.key', 'paid')
+                ->where('logistics.1.done', false));
+    }
+
+    // ─── Returning ────────────────────────────────────────────────────────
+
+    public function test_the_office_returns_an_unpaid_application_with_a_reason(): void
+    {
+        $record = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => null]);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/return", [])->assertSessionHasErrors('remarks');
+        $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/return", ['remarks' => 'Client withdrew'])->assertSessionHas('status');
+
+        $fresh = $record->fresh();
+        $this->assertSame(TransactionStatus::Returned, $fresh->transaction_status);
+        $this->assertStringContainsString('Client withdrew', $fresh->remarks);
+    }
+
+    public function test_a_paid_application_or_a_certification_is_not_returned_by_the_office(): void
+    {
+        $paid = $this->record(TransactionStatus::Submitted, 2, ['official_receipt' => 'OR-1']);
+        $cert = $this->record(TransactionStatus::Submitted, 2, ['transaction_type' => TransactionType::Certification]);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$paid->id}/return", ['remarks' => 'x'])->assertForbidden();
+        $this->actingAs($this->samar)->post("/fo/transactions/{$cert->id}/return", ['remarks' => 'x'])->assertForbidden();
+        $this->assertSame(TransactionStatus::Submitted, $paid->fresh()->transaction_status);
+    }
+
+    public function test_the_office_can_cancel_its_own_submitted_certification_with_a_reason(): void
+    {
+        $record = $this->record(TransactionStatus::Submitted, 2, ['transaction_type' => TransactionType::Certification]);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/cancel", [])->assertSessionHasErrors('remarks');
+        $this->assertSame(TransactionStatus::Submitted, $record->fresh()->transaction_status);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$record->id}/cancel", ['remarks' => 'Applicant withdrew.'])->assertSessionHas('status');
+
+        $fresh = $record->fresh();
+        $this->assertSame(TransactionStatus::Cancelled, $fresh->transaction_status);
+        $this->assertStringContainsString('Applicant withdrew.', $fresh->remarks);
+        $this->assertNull($fresh->action_officer);
+    }
+
+    public function test_the_office_cannot_cancel_a_received_record_a_spels_application_or_another_offices_record(): void
+    {
+        $received = $this->record(TransactionStatus::Received, 2, ['transaction_type' => TransactionType::Certification, 'official_receipt' => 'OR-1']);
+        $spels = $this->record(TransactionStatus::Submitted);
+        $other = $this->record(TransactionStatus::Submitted, 3, ['transaction_type' => TransactionType::Certification]);
+
+        $this->actingAs($this->samar)->post("/fo/transactions/{$received->id}/cancel", ['remarks' => 'x'])->assertForbidden();
+        $this->actingAs($this->samar)->post("/fo/transactions/{$spels->id}/cancel", ['remarks' => 'x'])->assertForbidden();
+        $this->actingAs($this->samar)->post("/fo/transactions/{$other->id}/cancel", ['remarks' => 'x'])->assertNotFound();
+
+        $this->assertSame(TransactionStatus::Received, $received->fresh()->transaction_status);
+        $this->assertSame(TransactionStatus::Submitted, $spels->fresh()->transaction_status);
     }
 
     // ─── Deleting ─────────────────────────────────────────────────────────
@@ -404,7 +614,7 @@ class FieldOfficePortalTest extends TestCase
     public function test_building_and_sending_a_batch_up_to_the_regional_office(): void
     {
         $a = $this->record(TransactionStatus::Submitted);
-        $b = $this->record(TransactionStatus::Returned);
+        $b = $this->record(TransactionStatus::Submitted);
 
         $this->actingAs($this->samar)->post('/fo/transmittals', [
             'ids' => [$a->id, $b->id],

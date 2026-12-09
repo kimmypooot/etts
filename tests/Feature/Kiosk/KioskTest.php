@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Kiosk;
 
+use App\Enums\AcquisitionCategory;
 use App\Enums\TransactionStatus;
 use App\Enums\TransactionType;
 use App\Http\Middleware\ResolveKioskTerminal;
 use App\Models\AuditLog;
 use App\Models\Eligibility;
+use App\Models\ExamCenter;
 use App\Models\IssuanceRequest;
 use App\Models\KioskPairingCode;
 use App\Models\KioskTerminal;
@@ -40,8 +42,11 @@ class KioskTest extends TestCase
         Office::create(['id' => 2, 'name' => 'CSC Field Office - Samar', 'code' => 'FO-SAMAR']);
         Office::create(['id' => 10, 'name' => 'Public Assistance and Liaison Division', 'code' => 'PALD']);
         foreach ([['HGE', 'Honor Graduate'], ['BOE', 'Barangay Official'], ['MC 11', 'Skills Eligibility'], ['BHW', 'Barangay Health Worker']] as [$code, $name]) {
-            Eligibility::create(['code' => $code, 'name' => $name]);
+            Eligibility::create(['code' => $code, 'name' => $name, 'acquisition_category' => AcquisitionCategory::SpecialGrant]);
         }
+        // Not a special grant: offered for certifications only.
+        Eligibility::create(['code' => 'CS-PROF', 'name' => 'Career Service Professional', 'acquisition_category' => AcquisitionCategory::Exam]);
+        ExamCenter::create(['name' => 'Tacloban']);
 
         $this->pairing = app(KioskPairing::class);
         $this->admin = User::factory()->admin()->create(['username' => 'esd.officer']);
@@ -85,9 +90,10 @@ class KioskTest extends TestCase
     {
         return [
             'transaction_type' => 'Certification', 'privacy_acknowledged' => '1', 'website' => '',
-            'lname' => 'Lim', 'fname' => 'Ben', 'sex' => 'Male', 'current_address' => '12 Rizal St., Tacloban City',
+            'lname' => 'Lim', 'fname' => 'Ben', 'sex' => 'Male', 'mobile' => '09171234567', 'email' => 'ben@example.com', 'place_of_birth' => 'Tacloban City', 'company_name' => 'Acme', 'company_address' => 'Tacloban City', 'current_address' => '12 Rizal St., Tacloban City',
             'civil_status' => 'Single', 'date_of_birth' => '1990-05-04', 'purpose_of_request' => 'Employment', 'employment_status' => 'Employed',
             'eligibility' => 'Career Service Professional', 'date_of_exam_issuance' => '2015-03-15', 'place_of_exam_issuance' => 'Tacloban',
+            'used_lastname' => 'Lim', 'used_firstname' => 'Ben', 'used_middlename' => 'N/A', 'used_extn' => 'N/A',
             ...$extra,
         ];
     }
@@ -328,7 +334,41 @@ class KioskTest extends TestCase
         $this->assertNull($record->remarks);
     }
 
-    public function test_a_certification_is_received_at_once_with_its_issuance_details_and_attachments(): void
+    public function test_the_lists_come_from_the_settings_and_special_eligibility_offers_special_grants_only(): void
+    {
+        [, $token] = $this->pairedTerminal(1);
+        ExamCenter::create(['name' => 'Closed Center', 'is_active' => false]);
+
+        $this->device($token)->get('/kiosk/request/special-eligibility')
+            ->assertInertia(fn (Assert $page) => $page->where('eligibilities', fn ($rows) => ! collect($rows)->contains('code', 'CS-PROF')));
+
+        $this->device($token)->get('/kiosk/request/certification')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('examCenters', ['Tacloban'])
+                ->where('issuanceEligibilities', fn ($titles) => collect($titles)->contains('Career Service Professional') && collect($titles)->contains('Honor Graduate')));
+
+        $this->device($token)->post('/kiosk/requests', $this->spelsInput(['elig_code' => 'CS-PROF']))->assertSessionHasErrors('elig_code');
+        $this->device($token)->post('/kiosk/requests', $this->certInput(['place_of_exam_issuance' => 'Closed Center']))->assertSessionHasErrors('place_of_exam_issuance');
+        $this->device($token)->post('/kiosk/requests', $this->certInput(['eligibility' => 'Made Up Title']))->assertSessionHasErrors('eligibility');
+        $this->assertSame(0, Transaction::count());
+    }
+
+    public function test_a_certification_needs_its_eligibility_record_and_the_name_used(): void
+    {
+        [, $token] = $this->pairedTerminal(1);
+
+        $this->device($token)->post('/kiosk/requests', $this->certInput(['used_lastname' => '', 'used_firstname' => '', 'used_middlename' => '', 'used_extn' => '']))
+            ->assertSessionHasErrors(['used_lastname', 'used_firstname'])
+            ->assertSessionDoesntHaveErrors(['used_middlename', 'used_extn']);
+        $this->device($token)->post('/kiosk/requests', $this->certInput(['eligibility' => '', 'date_of_exam_issuance' => '', 'place_of_exam_issuance' => '']))
+            ->assertSessionHasErrors(['eligibility', 'date_of_exam_issuance', 'place_of_exam_issuance']);
+        $this->assertSame(0, Transaction::count());
+
+        // Special eligibility applications do not ask for it.
+        $this->device($token)->post('/kiosk/requests', $this->spelsInput())->assertSessionHasNoErrors();
+    }
+
+    public function test_a_certification_starts_submitted_with_its_issuance_details_and_attachments(): void
     {
         [, $token] = $this->pairedTerminal(1);
 
@@ -339,8 +379,8 @@ class KioskTest extends TestCase
         ]))->assertRedirect('/kiosk/done');
 
         $record = Transaction::sole();
-        $this->assertSame(TransactionStatus::Received, $record->transaction_status);
-        $this->assertSame(today()->toDateString(), $record->date_received_ro->toDateString());
+        $this->assertSame(TransactionStatus::Submitted, $record->transaction_status, 'Not paid yet: it waits for the OR number.');
+        $this->assertNull($record->date_received_ro);
         $this->assertTrue($record->transaction_date->isToday());
         $this->assertNotSame('00:00:00', $record->transaction_date->format('H:i:s'), 'The time of the request is kept.');
 
@@ -365,18 +405,30 @@ class KioskTest extends TestCase
     {
         [, $token] = $this->pairedTerminal(1);
         $this->device($token)->post('/kiosk/requests', $this->spelsInput());
-        $id = Transaction::sole()->id;
 
         $page = $this->device($token)->get('/kiosk/done')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Kiosk/Done')
-                ->where('receipt.id', $id)
                 ->where('receipt.first_name', 'Ana')
                 ->where('receipt.spels', true))->viewData('page')['props']['receipt'];
 
-        $this->assertEqualsCanonicalizing(['id', 'type', 'first_name', 'office', 'spels'], array_keys($page));
+        $this->assertEqualsCanonicalizing(['type', 'first_name', 'spels'], array_keys($page));
 
         $this->device($token)->get('/kiosk/done')->assertRedirect('/kiosk');
+    }
+
+    public function test_history_encryption_is_skipped_only_for_local_development_over_plain_http(): void
+    {
+        [, $token] = $this->pairedTerminal();
+        $encrypted = fn (string $url) => $this->device($token)->get($url)->assertOk()->viewData('page')['encryptHistory'] ?? false;
+
+        $this->app['env'] = 'local';
+        $this->assertFalse($encrypted('http://etts.test/kiosk/request/certification'), 'crypto.subtle is missing on plain http, so local http must not encrypt.');
+        $this->assertTrue($encrypted('https://etts.test/kiosk/request/certification'));
+        $this->assertTrue($encrypted('http://localhost/kiosk/request/certification'), 'localhost is a secure context.');
+
+        $this->app['env'] = 'production';
+        $this->assertTrue($encrypted('http://etts.test/kiosk/request/certification'), 'Outside local development history is always encrypted.');
     }
 
     public function test_history_is_encrypted_and_cleared_so_back_shows_nothing_of_the_last_visitor(): void
@@ -401,6 +453,7 @@ class KioskTest extends TestCase
         $this->assertStringContainsString('<form novalidate autocomplete="off"', $source);
         $this->assertDoesNotMatchRegularExpression('/autocomplete="(?!off")[a-z-]+"/', $source, 'A shared terminal must not offer earlier visitors\' details.');
     }
+
     public function test_a_failed_submission_leaves_no_orphaned_upload(): void
     {
         [, $token] = $this->pairedTerminal();

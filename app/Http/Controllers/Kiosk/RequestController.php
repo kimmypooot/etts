@@ -8,6 +8,7 @@ use App\Http\Middleware\KioskPaths;
 use App\Http\Requests\KioskRequestRequest;
 use App\Models\AuditLog;
 use App\Models\Eligibility;
+use App\Services\Transactions\LookupLists;
 use App\Services\Transactions\TransactionRecorder;
 use App\Services\Transactions\WorkflowException;
 use Illuminate\Http\RedirectResponse;
@@ -23,9 +24,9 @@ use Inertia\Response;
  * attachment checks are the staff ones), filed under the office the terminal is
  * paired to. The visitor never chooses an office or a status.
  *
- * The confirmation is shown once and carries only the tracking number, the
- * request type and the visitor's first name: refreshing it returns to the menu,
- * so nothing personal stays on a shared screen.
+ * The confirmation is shown once and carries only the request type and the
+ * visitor's first name: refreshing it returns to the menu, so nothing personal
+ * stays on a shared screen.
  */
 class RequestController extends Controller
 {
@@ -60,9 +61,12 @@ class RequestController extends Controller
             'slug' => $slug,
             'type' => $type->value,
             'spels' => $type->isSpels(),
+            // Special eligibility: special grants only. Certification and authentication: every title.
             'eligibilities' => $type->isSpels()
-                ? Eligibility::orderBy('name')->get(['code', 'name'])->map(fn (Eligibility $e) => ['code' => $e->code, 'name' => $e->name, 'featured' => in_array($e->code, ['HGE', 'BOE', 'MC 11'], true)])->all()
+                ? LookupLists::spelsEligibilities()->map(fn (Eligibility $e) => ['code' => $e->code, 'name' => $e->name, 'featured' => in_array($e->code, ['HGE', 'BOE', 'MC 11'], true)])->all()
                 : [],
+            'issuanceEligibilities' => $type->isSpels() ? [] : LookupLists::issuanceEligibilities(),
+            'examCenters' => $type->isSpels() ? [] : LookupLists::examCenters(),
             'purposes' => config('etts.purposes'),
             'maxMb' => (int) round(config('etts.attachments.max_kb') / 1024),
         ]);
@@ -96,10 +100,8 @@ class RequestController extends Controller
         ]);
 
         $request->session()->flash('kiosk_receipt', [
-            'id' => $transaction->id,
             'type' => $transaction->transaction_type->value,
             'first_name' => $transaction->fname,
-            'office' => $terminal->office?->name,
             'spels' => $transaction->transaction_type->isSpels(),
         ]);
 

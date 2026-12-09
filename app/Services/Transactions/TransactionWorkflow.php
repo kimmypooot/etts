@@ -18,10 +18,19 @@ use Illuminate\Support\Str;
  * Status flow:
  *  - SPELS:  submitted -> forwarded -> received -> Approved | Disapproved | Returned,
  *            then Approved -> Approved/Released.
- *  - Certification, Authentication, both: received -> Completed -> Released;
- *            Cancelled from any status that is not yet finalised.
- *  - A field-office filing is forwarded and then received. A filing made at ESD
- *    itself has no forwarding leg, so it may be received straight from submitted.
+ *  - Certification, Authentication, both: submitted -> received -> Completed
+ *            -> Released, wherever it was filed. It is received once paid, that
+ *            is once it carries an OR number (the recorder does this when the
+ *            number is saved). Cancelled only from submitted or received.
+ *  - A SPELS field-office filing is forwarded and then received. It is forwarded
+ *    only once paid (it carries an OR number); until then it stays submitted at
+ *    the office. A SPELS filing made at ESD itself has no forwarding leg, so it
+ *    is received straight from submitted, also only once paid.
+ *  - A SPELS application may be Returned before it is received too (submitted
+ *    or forwarded): that is the SPELS equivalent of cancelling it.
+ *
+ * Which buttons a board shows is {@see TransactionActions}' job; it asks this
+ * class what is legal (canForward, canReceive, canMove, previousStatus).
  *
  * Every change runs in a transaction on a locked row and writes one audit entry
  * per record. Approving a SPELS record passes the one-approval-per-eligibility
@@ -61,13 +70,21 @@ final class TransactionWorkflow
     public function forward(Transaction $transaction, string $date, User $actor): Transaction
     {
         return $this->locked($transaction, function (Transaction $locked) use ($date, $actor) {
-            // A returned application, once the office has corrected it, goes up again.
-            if (! in_array($locked->transaction_status, [TransactionStatus::Submitted, TransactionStatus::Returned], true)) {
-                throw new WorkflowException("Only a submitted or returned application can be forwarded; this one is {$locked->transaction_status->value}.");
+            // A returned application is closed: the applicant files a new one.
+            if ($locked->transaction_status !== TransactionStatus::Submitted) {
+                throw new WorkflowException("Only a submitted application can be forwarded; this one is {$locked->transaction_status->value}.");
             }
 
             if ($locked->transaction_type->isIssuance()) {
                 throw new WorkflowException('Certifications and authentications are received at ESD directly and are not forwarded.');
+            }
+
+            if ($locked->office?->isEsd()) {
+                throw new WorkflowException('An application filed at ESD is already at the Regional Office and is not forwarded; mark it received instead.');
+            }
+
+            if (! self::isPaid($locked)) {
+                throw new WorkflowException('Enter the OR number first: an application is forwarded to the Regional Office only once it is paid.');
             }
 
             $this->apply($locked, TransactionStatus::Forwarded, ['date_sent_to_ro' => $date], $actor, "Forwarded to the Regional Office on {$date}.");
@@ -83,7 +100,7 @@ final class TransactionWorkflow
     {
         return $this->locked($transaction, function (Transaction $locked) use ($date, $actor) {
             $this->assertCanReceive($locked);
-            $this->apply($locked, TransactionStatus::Received, ['date_received_ro' => $date], $actor, "Received by the action officer on {$date}.");
+            $this->apply($locked, TransactionStatus::Received, ['date_received_ro' => $date, ...$this->officer($actor)], $actor, "Received by the action officer on {$date}.");
 
             return $locked;
         });
@@ -104,7 +121,7 @@ final class TransactionWorkflow
             }
 
             $date ??= today()->toDateString();
-            $attributes = ['date_completed' => $date, 'action_officer' => $actor->username];
+            $attributes = ['date_completed' => $date, ...$this->officer($actor)];
 
             if ($remarks !== '') {
                 $entry = "[{$date} {$to->value}]: {$remarks}";
@@ -159,7 +176,7 @@ final class TransactionWorkflow
             $column = $to === TransactionStatus::Received ? 'date_received_ro' : 'date_completed';
 
             foreach ($records as $record) {
-                $this->apply($record, $to, [$column => $today, 'action_officer' => $actor->username], $actor,
+                $this->apply($record, $to, [$column => $today, ...$this->officer($actor)], $actor,
                     "Batch: status set to {$to->value} (1 of {$records->count()} in this batch).", ['batch' => $records->count()]);
             }
 
@@ -174,9 +191,8 @@ final class TransactionWorkflow
     public function revert(Transaction $transaction, TransactionStatus $to, User $actor): Transaction
     {
         return $this->locked($transaction, function (Transaction $locked) use ($to, $actor) {
-            // Certifications and authentications are received at ESD directly, so
-            // they never were submitted or forwarded and cannot go back to those.
-            $neverHad = $locked->transaction_type->isIssuance() && in_array($to, [TransactionStatus::Submitted, TransactionStatus::Forwarded], true);
+            // Certifications and authentications are never forwarded, so they cannot go back to it.
+            $neverHad = $locked->transaction_type->isIssuance() && $to === TransactionStatus::Forwarded;
 
             if ($neverHad || ! in_array($to, self::REVERT_TARGETS, true) || ! in_array($to, TransactionStatus::allowedFor($locked->transaction_type), true)) {
                 throw new WorkflowException("A {$locked->transaction_type->value} cannot be reverted to {$to->value}.");
@@ -192,74 +208,88 @@ final class TransactionWorkflow
         });
     }
 
-    /**
-     * What the screen may offer for this record now. Each entry is
-     * `['kind' => 'forward'|'receive'|'status', 'status' => ?value, 'label' => string, 'needs_remarks' => bool]`.
-     *
-     * @return list<array{kind: string, status: ?string, label: string, needs_remarks: bool}>
-     */
-    public function availableActions(Transaction $transaction, ?User $actor = null): array
-    {
-        $actions = [];
-        $status = $transaction->transaction_status;
-        $type = $transaction->transaction_type;
-
-        // A field office forwards its own submitted or returned applications.
-        // ESD only ever forwards a submitted one (a returned one is theirs to fix first).
-        $forwardable = $status === TransactionStatus::Submitted
-            || ($status === TransactionStatus::Returned && $actor !== null && ! $actor->isAdmin());
-
-        if ($forwardable && $type->isSpels()) {
-            $actions[] = ['kind' => 'forward', 'status' => null, 'label' => 'Forward to RO', 'needs_remarks' => false];
-        }
-
-        if ($actor !== null && ! $actor->isAdmin()) {
-            // Receiving and moving a record along is the Regional Office's work.
-            return $actions;
-        }
-
-        if ($this->canReceive($transaction)) {
-            $actions[] = ['kind' => 'receive', 'status' => null, 'label' => 'Mark received', 'needs_remarks' => false];
-        }
-
-        $labels = [
-            'Completed' => 'Mark completed',
-            'Released' => 'Mark released',
-            'Approved' => 'Approve',
-            'Approved/Released' => 'Mark approved and released',
-            'Disapproved' => 'Disapprove',
-            'Returned' => 'Return to applicant',
-            'Cancelled' => 'Cancel transaction',
-        ];
-
-        foreach (TransactionStatus::allowedFor($type) as $candidate) {
-            if (isset($labels[$candidate->value]) && $this->moveError($transaction, $candidate) === null) {
-                $actions[] = [
-                    'kind' => 'status',
-                    'status' => $candidate->value,
-                    'label' => $labels[$candidate->value],
-                    'needs_remarks' => in_array($candidate, self::NEEDS_REMARKS, true),
-                ];
-            }
-        }
-
-        return $actions;
-    }
-
     // ─── Rules ────────────────────────────────────────────────────────────
 
-    private function canReceive(Transaction $transaction): bool
+    /**
+     * Whether the record carries proof of payment: an OR number that is not
+     * blank. A field office application is forwarded only once it is paid.
+     */
+    public static function isPaid(Transaction $transaction): bool
+    {
+        return filled($transaction->official_receipt);
+    }
+
+    /**
+     * Whether the record can be forwarded to the Regional Office now: a
+     * submitted, paid SPELS application filed at a field office. (ESD is the
+     * Regional Office: what it files itself is received, not forwarded. A
+     * returned application is closed.)
+     */
+    public function canForward(Transaction $transaction): bool
+    {
+        return $transaction->transaction_status === TransactionStatus::Submitted
+            && $transaction->transaction_type->isSpels()
+            && ! ($transaction->office?->isEsd() ?? false)
+            && self::isPaid($transaction);
+    }
+
+    /**
+     * Whether ESD would receive the record once it is paid: a certification
+     * or authentication still submitted, a SPELS application forwarded to it,
+     * or one filed at ESD itself and still submitted.
+     */
+    public function awaitsReceipt(Transaction $transaction): bool
     {
         $status = $transaction->transaction_status;
+
+        if ($transaction->transaction_type->isIssuance()) {
+            return $status === TransactionStatus::Submitted;
+        }
 
         return $status === TransactionStatus::Forwarded
             || ($status === TransactionStatus::Submitted && ($transaction->office?->isEsd() ?? false));
     }
 
+    /** Whether the record can be received now: it awaits receipt and it is paid. */
+    public function canReceive(Transaction $transaction): bool
+    {
+        return $this->awaitsReceipt($transaction) && self::isPaid($transaction);
+    }
+
+    /** Whether `$to` is a legal next status for the record now. */
+    public function canMove(Transaction $transaction, TransactionStatus $to): bool
+    {
+        return $this->moveError($transaction, $to) === null;
+    }
+
+    /**
+     * The status one step back in a certification or authentication's flow,
+     * for the board's Revert: Released goes back to Completed, Completed to
+     * Received. Null when there is no single step back.
+     */
+    public static function previousStatus(Transaction $transaction): ?TransactionStatus
+    {
+        if (! $transaction->transaction_type->isIssuance()) {
+            return null;
+        }
+
+        return match ($transaction->transaction_status) {
+            TransactionStatus::Released => TransactionStatus::Completed,
+            TransactionStatus::Completed => TransactionStatus::Received,
+            default => null,
+        };
+    }
+
     private function assertCanReceive(Transaction $transaction): void
     {
+        if ($this->awaitsReceipt($transaction) && ! self::isPaid($transaction)) {
+            throw new WorkflowException('Enter the OR number first: a transaction is received only once it is paid.');
+        }
+
         if (! $this->canReceive($transaction)) {
-            throw new WorkflowException("Only a forwarded transaction can be received; this one is {$transaction->transaction_status->value}.");
+            throw new WorkflowException($transaction->transaction_type->isIssuance()
+                ? 'Only a submitted certification or authentication can be received.'
+                : "Only a forwarded transaction can be received; this one is {$transaction->transaction_status->value}.");
         }
     }
 
@@ -284,10 +314,12 @@ final class TransactionWorkflow
         }
 
         return match ($to) {
-            TransactionStatus::Completed => $from === TransactionStatus::Received ? null : "Invalid flow: the transaction must be received before it can be marked completed.",
+            TransactionStatus::Completed => $from === TransactionStatus::Received ? null : 'Invalid flow: the transaction must be received before it can be marked completed.',
             TransactionStatus::Released => $from === TransactionStatus::Completed ? null : 'Invalid flow: the transaction must be completed before it can be released.',
-            TransactionStatus::Cancelled => in_array($from, TransactionStatus::certsTerminal(), true) ? 'Invalid flow: the transaction is already finalised and cannot be cancelled.' : null,
-            TransactionStatus::Approved, TransactionStatus::Disapproved, TransactionStatus::Returned => $from === TransactionStatus::Received ? null : 'Invalid flow: the transaction must be received before this action.',
+            TransactionStatus::Cancelled => in_array($from, [TransactionStatus::Submitted, TransactionStatus::Received], true) ? null : 'Invalid flow: only a submitted or received transaction can be cancelled.',
+            TransactionStatus::Approved, TransactionStatus::Disapproved => $from === TransactionStatus::Received ? null : 'Invalid flow: the transaction must be received before this action.',
+            // Returning a SPELS application is also how one is withdrawn before it is received.
+            TransactionStatus::Returned => in_array($from, [TransactionStatus::Submitted, TransactionStatus::Forwarded, TransactionStatus::Received], true) ? null : 'Invalid flow: only a submitted, forwarded or received application can be returned.',
             TransactionStatus::ApprovedReleased => $from === TransactionStatus::Approved ? null : 'Invalid flow: the transaction must be approved before it can be released.',
             default => 'That status change is not allowed.',
         };
@@ -324,6 +356,18 @@ final class TransactionWorkflow
     }
 
     // ─── Plumbing ─────────────────────────────────────────────────────────
+
+    /**
+     * The action officer is the ESD staff member who works the record. A field
+     * office user (forwarding, or recording a payment that auto-receives) or
+     * cancelling their own filing never becomes it.
+     *
+     * @return array{action_officer?: string}
+     */
+    private function officer(User $actor): array
+    {
+        return $actor->isAdmin() ? ['action_officer' => $actor->username] : [];
+    }
 
     /**
      * Runs `$work` on a freshly locked copy of the record.

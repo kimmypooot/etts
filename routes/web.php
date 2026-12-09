@@ -3,12 +3,14 @@
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\Auth\DevSignInController;
 use App\Http\Controllers\Auth\ImisSsoController;
 use App\Http\Controllers\Auth\ImisSsoLogoutController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DuplicateAuditController;
 use App\Http\Controllers\EligibilityController;
+use App\Http\Controllers\ExamCenterController;
 use App\Http\Controllers\Fo;
 use App\Http\Controllers\ImisSummaryController;
 use App\Http\Controllers\KioskAdminController;
@@ -22,6 +24,7 @@ use App\Http\Controllers\TransactionDeletionController;
 use App\Http\Controllers\TransactionExportController;
 use App\Http\Controllers\TransactionFormController;
 use App\Http\Controllers\TransactionPrintController;
+use App\Http\Controllers\TransactionProcessController;
 use App\Http\Controllers\TransactionPulseController;
 use App\Http\Controllers\TransactionStatusController;
 use App\Http\Controllers\TransactionTimelineController;
@@ -29,6 +32,7 @@ use App\Http\Controllers\TransmittalController;
 use App\Models\AuditLog;
 use App\Models\DeletedTransaction;
 use App\Models\Eligibility;
+use App\Models\ExamCenter;
 use App\Models\KioskTerminal;
 use App\Models\Transaction;
 use App\Models\Transmittal;
@@ -41,6 +45,11 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [SessionController::class, 'create'])->name('login');
 });
+
+// Local development only (APP_ENV=local and ETTS_DEV_SIGN_IN=true): never registered elsewhere.
+if (DevSignInController::enabled()) {
+    Route::post('/dev/sign-in', [DevSignInController::class, 'store'])->name('dev.sign-in');
+}
 
 // Not under `guest`: a token from IMIS is a new sign-in that replaces any
 // session the browser still holds (see ImisSsoController).
@@ -69,9 +78,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/transactions', [Fo\TransactionController::class, 'store'])->can('createAsOffice', Transaction::class)->name('transactions.store');
         Route::post('/transactions/delete', [Fo\TransactionController::class, 'destroy'])->can('office', Transaction::class)->name('transactions.delete');
         Route::get('/transactions/{id}/timeline', Fo\TimelineController::class)->whereNumber('id')->can('office', Transaction::class)->name('transactions.timeline');
-        Route::get('/transactions/{transaction}/edit', [Fo\TransactionController::class, 'edit'])->can('workAsOffice', 'transaction')->name('transactions.edit');
-        Route::put('/transactions/{transaction}', [Fo\TransactionController::class, 'update'])->can('workAsOffice', 'transaction')->name('transactions.update');
+        Route::get('/transactions/{transaction}', [Fo\TransactionController::class, 'show'])->whereNumber('transaction')->can('viewAsOffice', 'transaction')->name('transactions.show');
+        // Receive a SPELS application: its form, payment first.
+        Route::get('/transactions/{transaction}/edit', [Fo\TransactionController::class, 'edit'])->can('editAsOffice', 'transaction')->name('transactions.edit');
+        Route::put('/transactions/{transaction}', [Fo\TransactionController::class, 'update'])->can('editAsOffice', 'transaction')->name('transactions.update');
+        // Receive a certification or authentication: the processing page, attachments only.
+        Route::get('/transactions/{transaction}/process', [Fo\TransactionController::class, 'process'])->can('receiveAsOffice', 'transaction')->name('transactions.process');
+        Route::post('/transactions/{transaction}/process/{step}', [Fo\TransactionController::class, 'saveAttachments'])->where('step', '4')->can('receiveAsOffice', 'transaction')->name('transactions.process.save');
+        Route::post('/transactions/{transaction}/return', [Fo\TransactionController::class, 'returnApplication'])->can('returnAsOffice', 'transaction')->name('transactions.return');
         Route::post('/transactions/{transaction}/forward', [Fo\TransactionController::class, 'forward'])->can('workAsOffice', 'transaction')->name('transactions.forward');
+        Route::post('/transactions/{transaction}/cancel', [Fo\TransactionController::class, 'cancel'])->can('cancelAsOffice', 'transaction')->name('transactions.cancel');
         Route::get('/transactions/{transaction}/attachments/{slot}', [Fo\TransactionController::class, 'attachment'])->whereNumber('slot')->can('view', 'transaction')->name('attachments.show');
         Route::get('/deleted', Fo\DeletedController::class)->can('office', Transaction::class)->name('deleted');
 
@@ -101,6 +117,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/transactions/pulse', TransactionPulseController::class)->can('viewAny', Transaction::class)->name('transactions.pulse');
         Route::get('/transactions/export', TransactionExportController::class)->can('export', Transaction::class)->name('transactions.export');
         Route::get('/transactions/{transaction}/edit', [TransactionFormController::class, 'edit'])->can('manage', 'transaction')->name('transactions.edit');
+        // Certifications and authentications are processed step by step (SPELS keeps the edit form).
+        Route::get('/transactions/{transaction}/process', [TransactionProcessController::class, 'show'])->can('manage', 'transaction')->name('transactions.process');
+        Route::post('/transactions/{transaction}/process/vcas', [TransactionProcessController::class, 'vcas'])->can('manage', 'transaction')->name('transactions.process.vcas');
+        Route::post('/transactions/{transaction}/process/{step}', [TransactionProcessController::class, 'save'])->where('step', '[1-4]')->can('manage', 'transaction')->name('transactions.process.save');
         Route::put('/transactions/{transaction}', [TransactionFormController::class, 'update'])->can('manage', 'transaction')->name('transactions.update');
         Route::patch('/transactions/{transaction}/quick', [TransactionFormController::class, 'quick'])->can('manage', 'transaction')->name('transactions.quick');
         Route::get('/transactions/{transaction}/errf', [TransactionPrintController::class, 'errf'])->can('manage', 'transaction')->name('transactions.print.errf');
@@ -151,6 +171,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/eligibilities', [EligibilityController::class, 'store'])->can('create', Eligibility::class)->name('eligibilities.store');
         Route::put('/eligibilities/{eligibility}', [EligibilityController::class, 'update'])->can('update', 'eligibility')->name('eligibilities.update');
         Route::delete('/eligibilities/{eligibility}', [EligibilityController::class, 'destroy'])->can('delete', 'eligibility')->name('eligibilities.destroy');
+        Route::get('/exam-centers', [ExamCenterController::class, 'index'])->can('viewAny', ExamCenter::class)->name('exam-centers.index');
+        Route::post('/exam-centers', [ExamCenterController::class, 'store'])->can('create', ExamCenter::class)->name('exam-centers.store');
+        Route::put('/exam-centers/{examCenter}', [ExamCenterController::class, 'update'])->can('update', 'examCenter')->name('exam-centers.update');
+        Route::delete('/exam-centers/{examCenter}', [ExamCenterController::class, 'destroy'])->can('delete', 'examCenter')->name('exam-centers.destroy');
         Route::get('/users', StaffController::class)->can('viewAny', User::class)->name('staff');
     });
 });
